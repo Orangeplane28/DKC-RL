@@ -12,7 +12,7 @@ def make_dkc_env(
     width=84,
     height=84,
     frame_stack=4,
-    max_episode_steps=11000,  
+    max_episode_steps= 3000,  
     render_mode= None):
 
     env = retro.make(
@@ -25,7 +25,7 @@ def make_dkc_env(
     env = PreprocessFrame(env, width, height)
     env = FrameStack(env, frame_stack) #AI sees velocity
     env = TimeLimit(env, max_episode_steps=max_episode_steps)
-    env = TheRewards(env, living_bonus=0.01)
+    env = TheRewards(env)
     return env
 
 if __name__ == "__main__": #only ran from this file directly, not if imported

@@ -1,6 +1,6 @@
 from cnn import actor, critic
 import numpy as np
-
+from torch.utils.tensorboard import SummaryWriter #record data
 import gymnasium as gym
 import time
 
@@ -15,6 +15,8 @@ from torch.distributions import Categorical
 
 class PPO:
     def __init__(self, env, **hyperparameters):
+	#Tensorflow:
+        self.writer = SummaryWriter('logs/')
         #intialize hyperparameters
         self._init_hyperparameters(hyperparameters)
         #Environment:
@@ -284,7 +286,7 @@ class PPO:
                     actor_loss = actor_loss - self.ent_coef * entropy_loss
 
                     #AlGORITHM STEP 7: value function by regression on MSE
-                    critic_loss = nn.MSELoss()(V, mini_retn)
+                    critic_loss = nn.MSELoss()(V.squeeze(), mini_retn.squeeze())
 
                     #Actor -> Calculate gradients and backwards propagation
                     self.actor_optim.zero_grad()
@@ -299,13 +301,20 @@ class PPO:
                     #norm of gradient, and clipped if too big
                     nn.utils.clip_grad_norm_(self.critic.parameters(), self.max_grad_norm)
                     self.critic_optim.step()
-        #progress
-        self._log_summary()
-                    
-        # Save checkpoint every 500k steps
-        if timesN % 500000 == 0 and timesN > 0:
-           self.save(f"ckpts/dkc_ppo_{timesN}.pth")
 
+		#log in tensorflow
+                self.writer.add_scalar('Loss/actor_loss', actor_loss.item(), timesN)
+                self.writer.add_scalar('Loss/critic_loss', critic_loss.item(), timesN)
+                self.writer.add_scalar('Loss/entropy', entropy_loss.item(), timesN)
+                self.writer.add_scalar('Loss/approx_kl', approx_kl.item(), timesN)
+                self.writer.add_scalar('Train/learning_rate', new_lr, timesN)
+            #progress
+            self._log_summary()
+
+            #save checkpoint every 500k steps
+            if timesN % 500000 == 0 and timesN > 0:
+                self.save(f"ckpts/dkc_ppo_{timesN}.pth")
+        self.writer.close()
 
     #methods for convenience
     def _log_summary(self):
@@ -322,6 +331,11 @@ class PPO:
         print(f"Average Episodic Return: {avg_ep_rews:.2f}")
         print(f"Timesteps So Far: {delta_t:,}")
         print(f"{'='*60}\n")
+
+	#IMPORTANT: to save logs in tenserflow
+        self.writer.add_scalar('Train/avg_episode_reward', avg_ep_rews, delta_t)
+        self.writer.add_scalar('Train/avg_episode_length', avg_ep_lens, delta_t)
+        self.writer.add_scalar('Train/iterations', i_so_far, delta_t)
     
     def save(self, filepath):
         """Save model checkpoint"""
@@ -335,7 +349,7 @@ class PPO:
     
     def load(self, filepath):
         """Load model checkpoint"""
-        checkpoint = torch.load(filepath)
+        checkpoint = torch.load(filepath, weights_only=False)
         self.actor.load_state_dict(checkpoint['actor_state_dict'])
         self.critic.load_state_dict(checkpoint['critic_state_dict'])
         self.actor_optim.load_state_dict(checkpoint['actor_optim_state_dict'])

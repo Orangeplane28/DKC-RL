@@ -1,0 +1,8 @@
+{
+  "custom_mean": 50.39499999999921,
+  "custom_std": 7.469770746146715,
+  "sb3_mean": 37.790000000000994,
+  "sb3_std": 0.0,
+  "winner": "Custom PPO",
+  "difference": 12.604999999998213
+}
