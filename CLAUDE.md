@@ -33,7 +33,7 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 
 ## Pipeline (confirmed in code)
 `makeenviornment.make_dkc_env()`:
-`retro.make("DonkeyKongCountry-Snes-v0")` (the `-v0` is required; `state=` is commented out, default start is Level 1)
+`retro.make("DonkeyKongCountry-Snes-v0")` (the `-v0` is required; `state=` is set explicitly to Level 1)
 → `ActionDWrapper` (Discrete 7: noop, RIGHT, LEFT, B=jump, RIGHT+B, Y=run/roll, RIGHT+Y)
 → `PreprocessFrame` (gray 84×84×1) → `FrameStackObservation(4)` → `TimeLimit(3000)` → `TheRewards`.
 - No frame skip: one step = one emulator frame (1/60 s).

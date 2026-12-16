@@ -7,7 +7,7 @@ from Preprocess import PreprocessFrame
 from TheRewards import TheRewards
 
 def make_dkc_env(
-    state="1Player.CongoJungle.JungleHijinks.Level1.state",
+    state="1Player.CongoJungle.JungleHijinks.Level1",
     scenario="scenario.json",
     width=84,
     height=84,
@@ -17,7 +17,7 @@ def make_dkc_env(
 
     env = retro.make(
         game="DonkeyKongCountry-Snes-v0",
-        #state=state,
+        state=state,
         #scenario=scenario,
         render_mode=render_mode
     )

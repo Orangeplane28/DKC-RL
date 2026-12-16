@@ -47,7 +47,6 @@ class PPO:
     def _init_hyperparameters(self, hyperparameters):
         #hyperparameters
         self.timesteps_per_batch = 2048  # Timesteps per batch
-        self.max_timesteps_per_episode = 11000  #TimeLimit
         self.n_updates_per_iteration = 4  # Number of epochs per batch
         self.lr = 2.5e-4  #Learning rate
         self.gamma = 0.99  #Discount factor
@@ -126,7 +125,7 @@ class PPO:
             obs, _ = self.env.reset()
             done = False
 
-            for ep_t in range(self.max_timesteps_per_episode):
+            while not done: #episode length is capped by TimeLimit in make_dkc_env
                 if self.render:
                     self.env.render()
 
@@ -150,14 +149,11 @@ class PPO:
                 batch_acts.append(action)
                 batch_log_probs.append(log_prob)
 
-                if done:
-                    break
-
             with torch.no_grad():
                 batch_bootstrap_vals.append(self.critic(self._process_observation(obs)).flatten().item() if (truncated and not terminated) else 0.0)
 
             #episodic length and rewards
-            batch_lens.append(ep_t + 1) # plus 1 because timestep starts at 0
+            batch_lens.append(len(ep_rews))
             batch_rews.append(ep_rews)
             batch_vals.append(ep_vals)
             batch_dones.append(ep_dones)
