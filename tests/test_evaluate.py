@@ -1,0 +1,58 @@
+import json
+import shutil
+
+import pytest
+
+import experiment
+import makeenviornment
+from compare import find_pair
+from evaluate import evaluate, run_episode
+from experiment import load_config
+from myPPO import PPO
+from SB3Training import train_sb3_ppo
+from test_env import FakeRetro
+from TheRewards import TheRewards
+
+XS = [54, 54, 90, 130, 120]
+
+
+@pytest.fixture
+def fake_retro(tmp_path, monkeypatch):
+    shutil.copy(experiment.ROOT / "config.json", tmp_path)
+    monkeypatch.setattr(experiment, "ROOT", tmp_path)
+    monkeypatch.setattr(experiment.subprocess, "check_output", lambda *a, **kw: "abc123\n")
+    monkeypatch.setattr(makeenviornment.retro, "make", lambda **kw: FakeRetro(xs=XS, lives=[5] * 40 + [4]))
+    return tmp_path
+
+
+def test_noops_come_before_the_policy():
+    env = TheRewards(FakeRetro(xs=XS, lives=[5] * 10 + [4]))
+    ep = run_episode(env, lambda obs: 1, noops=3)
+    assert ep["died"] and not ep["completed"]
+    assert (ep["furthest_x"], ep["length"], ep["actions"]) == (130, 10, {"RIGHT": 7})
+
+
+def test_leaving_the_level_completes_the_episode():
+    env = TheRewards(FakeRetro(xs=[54, 2163, 2303, 4450, 104, 9999]))
+    ep = run_episode(env, lambda obs: 1, noops=0)
+    assert ep["completed"] and not ep["died"]
+    assert (ep["furthest_x"], ep["length"]) == (4450, 4)
+
+
+def test_custom_and_sb3_get_the_same_protocol(fake_retro):
+    cfg = load_config(["name=sb3", "total_steps=16", "ppo.timesteps_per_batch=8"])
+    train_sb3_ppo(cfg)
+    custom_dir = experiment.make_run_dir({**cfg, "name": "custom"})
+    PPO(makeenviornment.make_dkc_env()).save(custom_dir / "final.pth")
+    other_dir = experiment.make_run_dir({**cfg, "name": "other", "seed": 5})
+    PPO(makeenviornment.make_dkc_env()).save(other_dir / "final.pth")
+
+    pair = find_pair()
+    assert pair[0] == custom_dir / "final.pth" and pair[1].suffix == ".zip"
+    evaluate(pair, episodes=3)
+    results = [json.loads((ckpt.parent / "final_eval.json").read_text()) for ckpt in pair]
+    assert results[0]["random"] == results[1]["random"]
+    for r in results:
+        for mode in ("random", "stochastic", "deterministic"):
+            assert [ep["noops"] for ep in r[mode]["episodes"]] == [0, 1, 2]
+            assert (r[mode]["furthest_x"]["mean"], r[mode]["deaths"], r[mode]["completions"]) == (130, 3, 0)
