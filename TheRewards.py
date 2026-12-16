@@ -1,7 +1,7 @@
 import gymnasium as gym
 import time 
 class TheRewards(gym.RewardWrapper):
-    def __init__(self,env, score_w = 10.00, backwards_penalty = -0.5, death_penalty = -150.00, time_penalty = -0.05, idle_threshold = 180.0, idle_penalty = -0.05):
+    def __init__(self,env, score_w = 10.00, backwards_penalty = -0.5, death_penalty = -150.00, time_penalty = -0.05, idle_threshold = 180.0, idle_penalty = -0.05, section_px = 40, section_reward = 6.0):
         super().__init__(env)
 
         self.score_w = score_w
@@ -10,15 +10,26 @@ class TheRewards(gym.RewardWrapper):
         self.idle_threshold = idle_threshold
         self.idle_penalty = idle_penalty
         self.backwards_penalty = backwards_penalty
+        self.section_px = section_px
+        self.section_reward = section_reward
 
         self.prev_score = 0
         self.prev_lives = None
         self.steps_since_score = 0
+        self.x_addr = 0x0B1B
+        self.next_section = None
+        self.x_best = None
+
+    def _x(self):
+        ram = self.env.unwrapped.get_ram()
+        return int(ram[self.x_addr]) + 256 * int(ram[self.x_addr + 1])
 
     def reset(self, **kwargs): #kwargs = keyword argument for seed and options
         obs, info = self.env.reset(**kwargs)
         self.prev_score = info.get("score", 0)
         self.prev_lives = info.get("lives", None)
+        self.next_section = None
+        self.x_best = None
         self.steps_since_score = 0
         return obs, info
 
@@ -46,9 +57,20 @@ class TheRewards(gym.RewardWrapper):
             self.steps_since_score = 0
             terminated = True  #I want DK to finish level without dying, ending bad runs early on
 
-	#backwards penalty, based on discrete output 2 = LEFT
+        #backwards penalty, based on discrete output 2 = LEFT
         if (action == 2):
             total += self.backwards_penalty
+
+        #pays once per new section_px stretch; at most one per step guards against bad RAM reads
+        x = self._x()
+        if self.next_section is None:
+            self.next_section = (x // self.section_px + 1) * self.section_px
+            self.x_best = x
+        if x >= self.next_section:
+            total += self.section_reward
+            self.next_section = (x // self.section_px + 1) * self.section_px
+        self.x_best = max(self.x_best, x)
+        info["x"], info["best_x"] = x, self.x_best
 
         #idle penalty
         if self.steps_since_score >= self.idle_threshold:
@@ -58,4 +80,4 @@ class TheRewards(gym.RewardWrapper):
 
         #time penalty
         total += self.time_penalty
-        return obs, total + reward, terminated, truncated, info
+        return obs, total, terminated, truncated, info
