@@ -7,3 +7,6 @@ optuna
 # Manual play / episode recording & playback
 pygame
  
+
+# Tests
+pytest

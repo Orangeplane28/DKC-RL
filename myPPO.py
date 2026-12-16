@@ -97,32 +97,16 @@ class PPO:
 
         return V, log_probs, dist.entropy() #entropy = how unpredictable
 
-    def compute_retn(self, brews):
-        #return per episode per batch
-        batch_retn = []
-        #for each episode, starting from last
-        for ep_rews in (brews):
-            dreward = 0
-            ep_retn = []
-            #for each timestep
-            for r in reversed(ep_rews):
-                dreward = r + dreward * self.gamma
-                ep_retn.insert(0, dreward)
-        #batch return
-            batch_retn.extend(ep_retn)
-        return torch.tensor(batch_retn,dtype=torch.float)
-
     def rollout(self):
         #Batch data
         batch_obs = []             # b_observations
         batch_acts = []            # b_actions
         batch_log_probs = []       # logarithm of probabilities for easier calculation
         batch_rews = []            # b_rewards (imediate action)
-        batch_retn = []            # b_return
         batch_lens = []            # episodic lengths in batch
         batch_dones = []            #Done
         batch_vals = []             #GAE value estiamte
-        batch_bootstrap_vals = []   #FIX: V(final obs) if truncated, 0 if terminated
+        batch_bootstrap_vals = []   #V(final obs) if truncated, 0 if terminated
         # Rewards this episode
         ep_rews = []
         ep_vals = []
@@ -181,13 +165,10 @@ class PPO:
         batch_acts = torch.LongTensor(batch_acts)
         batch_log_probs = torch.FloatTensor(batch_log_probs)
 
-        #ALGORITHM STEP #4: Compute Return
-        batch_retn = self.compute_retn(batch_rews)
-
         self.logger['batch_lens'] = batch_lens
         self.logger['batch_rews'] = batch_rews
 
-        return batch_obs, batch_acts, batch_log_probs, batch_retn, batch_lens, batch_rews, batch_vals, batch_dones, batch_bootstrap_vals
+        return batch_obs, batch_acts, batch_log_probs, batch_lens, batch_rews, batch_vals, batch_dones, batch_bootstrap_vals
 
 
 
@@ -211,7 +192,9 @@ class PPO:
 
             batch_advantages.extend(advantages)
 
-        return torch.tensor(batch_advantages, dtype=torch.float)
+        batch_advantages = torch.tensor(batch_advantages, dtype=torch.float)
+        batch_vals = torch.tensor([v for ep_vals in values for v in ep_vals], dtype=torch.float)
+        return batch_advantages, batch_advantages + batch_vals
 
 
 
@@ -220,7 +203,7 @@ class PPO:
         iN = 0  #Iterations and timesteps run so far
         while timesN < totalTimesteps:
             #ALGORITHM STEP 3: collect data with actor policy
-            batch_obs, batch_acts, batch_log_probs, batch_retn, batch_lens, batch_rews, batch_vals, batch_dones, batch_bootstrap_vals = self.rollout()
+            batch_obs, batch_acts, batch_log_probs, batch_lens, batch_rews, batch_vals, batch_dones, batch_bootstrap_vals = self.rollout()
 
             #number of timesteps this batch
             timesN += np.sum(batch_lens)
@@ -228,17 +211,11 @@ class PPO:
             #logger
             self.logger['timesteps'] = timesN
             self.logger['iterations'] = iN
-            #GAE with algorithm STEP 5
-            with torch.no_grad():
-                #value function at timestep k
-                V = self.critic(batch_obs).squeeze()
 
-            #ALGORITHM STEP 5: calculate advantage function
-            Ak = self.calculate_gae(batch_rews, batch_vals, batch_dones, batch_bootstrap_vals)
-            #normalize advtantage
-            #Ak = (Ak - Ak.mean()) / (Ak.std() + 1e-10)
+            #ALGORITHM STEP 4 and 5: calculate advantage function and returns
+            Ak, batch_retn = self.calculate_gae(batch_rews, batch_vals, batch_dones, batch_bootstrap_vals)
+            #normalize for the policy loss only, the critic regresses on raw returns
             Ak = (Ak - Ak.mean()) / (Ak.std() + 1e-10)
-            batch_retn = Ak + V.detach()
 
             #update policy
             step = batch_obs.size(0)

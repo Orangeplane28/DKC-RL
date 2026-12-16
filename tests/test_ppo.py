@@ -1,0 +1,76 @@
+import numpy as np
+import pytest
+import torch
+from gymnasium import spaces
+
+from myPPO import PPO
+
+
+class FakeEnv:
+    observation_space = spaces.Box(0, 255, (4, 84, 84, 1), np.uint8)
+    action_space = spaces.Discrete(7)
+
+    def __init__(self, ep_len=4, reward=1.0, truncate=False):
+        self.ep_len, self.reward, self.truncate = ep_len, reward, truncate
+        self.rng = np.random.default_rng(0)
+
+    def _obs(self):
+        self.last_obs = self.rng.integers(0, 256, (4, 84, 84, 1), dtype=np.uint8)
+        return self.last_obs
+
+    def reset(self):
+        self.t = 0
+        return self._obs(), {}
+
+    def step(self, action):
+        self.t += 1
+        end = self.t == self.ep_len
+        return self._obs(), self.reward, end and not self.truncate, end and self.truncate, {}
+
+
+@pytest.fixture(autouse=True)
+def in_tmp_dir(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # PPO writes logs/ and ckpts/ to the cwd
+    torch.manual_seed(0)
+    np.random.seed(0)
+
+
+@pytest.mark.parametrize("bootstrap, expected", [
+    (0.0, [2.075, 0.5]),  # terminated; masking with dones[t+1] would give 0.725 first
+    (3.0, [3.29, 3.2]),   # truncated
+])
+def test_gae_and_value_targets(bootstrap, expected):
+    agent = PPO(FakeEnv(), gamma=0.9, lam=0.5)
+    values = [0.5, 1.5]
+    adv, returns = agent.calculate_gae([[1.0, 2.0]], [values], [[False, True]], [bootstrap])
+    assert adv.tolist() == pytest.approx(expected)
+    assert returns.tolist() == pytest.approx([a + v for a, v in zip(expected, values)])
+
+
+def test_gae_does_not_leak_across_episodes():
+    agent = PPO(FakeEnv(), gamma=0.9, lam=0.5)
+    adv, _ = agent.calculate_gae([[1.0], [100.0]], [[0.0], [0.0]], [[True], [True]], [0.0, 0.0])
+    assert adv.tolist() == pytest.approx([1.0, 100.0])
+
+
+@pytest.mark.parametrize("truncate", [False, True])
+def test_rollout_bootstraps_only_truncated_episodes(truncate):
+    env = FakeEnv(truncate=truncate)
+    agent = PPO(env, timesteps_per_batch=4)
+    bootstrap = agent.rollout()[-1]
+    final_value = agent.critic(agent._process_observation(env.last_obs)).item()
+    assert bootstrap == pytest.approx([final_value if truncate else 0.0])
+
+
+def test_critic_trains_toward_raw_returns(monkeypatch):
+    targets = []
+    mse = torch.nn.MSELoss.forward
+
+    def spy(self, pred, target):
+        targets.extend(target.tolist())
+        return mse(self, pred, target)
+
+    monkeypatch.setattr(torch.nn.MSELoss, "forward", spy)
+    # one-step episodes paying 100, so every return is exactly 100 whatever V says
+    PPO(FakeEnv(ep_len=1, reward=100.0), timesteps_per_batch=8).learn(8)
+    assert targets and targets == pytest.approx([100.0] * len(targets), abs=1e-3)
