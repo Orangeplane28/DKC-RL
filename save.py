@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """
 Record 5000 episodes and save the best ones
+Usage:  python save.py [checkpoint.pth]   (default: newest runs/*/final.pth)
 """
+import sys
+from pathlib import Path
 import torch
 import pygame
 import numpy as np
@@ -163,11 +166,7 @@ def record_many_episodes(model_path, num_episodes=5000, save_top_n=10):
     return all_episodes
 
 def main():
-    checkpoint_path = "ckpts/dkc_ppo_3000000.pth"
-    
-    if not os.path.exists(checkpoint_path):
-        print(f"❌ Checkpoint not found: {checkpoint_path}")
-        return
+    checkpoint_path = sys.argv[1] if len(sys.argv) > 1 else max(Path("runs").glob("*/final.pth"), key=os.path.getmtime)
     
     print("="*70)
     print("  MASS EPISODE RECORDING")
