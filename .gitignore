@@ -21,3 +21,6 @@ dkc_tun/
  
 .DS_Store
  
+ram_trace.npz
+ram_search_*.png
+x_validation/
