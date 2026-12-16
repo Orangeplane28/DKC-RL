@@ -100,3 +100,17 @@ def test_score_death_and_left():
     assert env.step(2)[1] == pytest.approx(-0.55)
     _, reward, terminated, _, _ = env.step(1)
     assert reward == pytest.approx(-150.05) and terminated
+
+
+def test_reward_parts_sum_to_reward():
+    env = TheRewards(FakeRetro(xs=[54, 54, 81], lives=[5, 5, 4], scores=[0, 0, 2]), idle_threshold=1)
+    env.reset()
+    assert env.step(2)[4]["reward_parts"] == {"score": 0, "death": 0, "left": -0.5, "section": 0, "idle": -0.05, "time": -0.05}
+    _, reward, _, _, info = env.step(1)
+    assert info["reward_parts"] == {"score": 20, "death": -150, "left": 0, "section": 6, "idle": 0, "time": -0.05}
+    assert reward == pytest.approx(-124.05)
+
+
+def test_section_reward_is_configurable(monkeypatch):
+    monkeypatch.setattr(makeenviornment.retro, "make", lambda **kw: FakeRetro(xs=[54, 54, 81]))
+    assert run(makeenviornment.make_dkc_env(section_reward=0), [1] * 2) == pytest.approx([-0.05, -0.05])

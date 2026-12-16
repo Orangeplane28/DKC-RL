@@ -13,7 +13,8 @@ def make_dkc_env(
     height=84,
     frame_stack=4,
     max_episode_steps= 3000,  
-    render_mode= None):
+    render_mode= None,
+    **reward): #reward settings go to TheRewards
 
     env = retro.make(
         game="DonkeyKongCountry-Snes-v0",
@@ -25,7 +26,7 @@ def make_dkc_env(
     env = PreprocessFrame(env, width, height)
     env = FrameStack(env, frame_stack) #AI sees velocity
     env = TimeLimit(env, max_episode_steps=max_episode_steps)
-    env = TheRewards(env)
+    env = TheRewards(env, **reward)
     return env
 
 if __name__ == "__main__": #only ran from this file directly, not if imported

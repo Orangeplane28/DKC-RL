@@ -36,7 +36,7 @@ class TheRewards(gym.RewardWrapper):
     def step(self, action):
         out = self.env.step(action)
         obs, reward, terminated, truncated, info = out
-        total = 0
+        parts = dict.fromkeys(("score", "death", "left", "section", "idle", "time"), 0.0)
 
         score = info.get("score", 0)
         score_delta = (score - self.prev_score)
@@ -45,7 +45,7 @@ class TheRewards(gym.RewardWrapper):
             score_delta = 0
         #reward score increase
         if (score_delta > 0):
-            total =  score_delta * self.score_w
+            parts["score"] = score_delta * self.score_w
             self.steps_since_score = 0
         else:
             self.steps_since_score += 1 #idle
@@ -53,13 +53,13 @@ class TheRewards(gym.RewardWrapper):
         #death penalty
         lives = info.get("lives", None)
         if (self.prev_lives is not None and lives is not None and lives < self.prev_lives):
-            total += self.death_penalty
+            parts["death"] = self.death_penalty
             self.steps_since_score = 0
             terminated = True  #I want DK to finish level without dying, ending bad runs early on
 
         #backwards penalty, based on discrete output 2 = LEFT
         if (action == 2):
-            total += self.backwards_penalty
+            parts["left"] = self.backwards_penalty
 
         #pays once per new section_px stretch; at most one per step guards against bad RAM reads
         x = self._x()
@@ -67,17 +67,18 @@ class TheRewards(gym.RewardWrapper):
             self.next_section = (x // self.section_px + 1) * self.section_px
             self.x_best = x
         if x >= self.next_section:
-            total += self.section_reward
+            parts["section"] = self.section_reward
             self.next_section = (x // self.section_px + 1) * self.section_px
         self.x_best = max(self.x_best, x)
         info["x"], info["best_x"] = x, self.x_best
 
         #idle penalty
         if self.steps_since_score >= self.idle_threshold:
-            total += self.idle_penalty
+            parts["idle"] = self.idle_penalty
         self.prev_score = info.get("score",0)
         self.prev_lives = lives
 
         #time penalty
-        total += self.time_penalty
-        return obs, total, terminated, truncated, info
+        parts["time"] = self.time_penalty
+        info["reward_parts"] = parts
+        return obs, sum(parts.values()), terminated, truncated, info
