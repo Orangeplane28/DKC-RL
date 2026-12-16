@@ -223,8 +223,6 @@ class PPO:
             #update policy
             step = batch_obs.size(0)
             inds = np.arange(step)
-            minibatch_size = step // self.num_minibatches
-            #from batch size, determine minibatch to train
             for _ in range(self.n_updates_per_iteration):
                 np.random.shuffle(inds)
 
@@ -236,10 +234,8 @@ class PPO:
                 self.actor_optim.param_groups[0]["lr"] = new_lr
                 self.critic_optim.param_groups[0]["lr"] = new_lr
 
-                for i in range(0, step, minibatch_size):
-                    #optimize PPO using minibatches
-                    end = i + minibatch_size
-                    idx = inds[i:end]
+                #optimize PPO using minibatches, even split so no 1-sample leftover can trip the KL stop
+                for idx in np.array_split(inds, self.num_minibatches):
                     mini_obs = batch_obs[idx]
                     mini_acts = batch_acts[idx]
                     mini_log_prob = batch_log_probs[idx]
@@ -292,6 +288,9 @@ class PPO:
                 self.writer.add_scalar('Loss/entropy', entropy_loss.item(), timesN)
                 self.writer.add_scalar('Loss/approx_kl', approx_kl.item(), timesN)
                 self.writer.add_scalar('Train/learning_rate', new_lr, timesN)
+
+                if approx_kl > self.target_kl:
+                    break
             #progress
             self._log_summary()
 

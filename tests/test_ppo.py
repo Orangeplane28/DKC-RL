@@ -113,3 +113,27 @@ def test_unknown_hyperparameter_raises():
 def test_saved_hyperparameters_are_all_known():
     config = json.loads((Path(__file__).parents[1] / "best_hyperparameters.json").read_text())
     assert PPO(FakeEnv(), **config).lr == config["lr"]
+
+
+def count_minibatches(agent, steps):
+    sizes = []
+    evaluate = agent.evaluate
+
+    def spy(obs, acts):
+        sizes.append(len(acts))
+        return evaluate(obs, acts)
+
+    agent.evaluate = spy
+    agent.learn(steps)
+    return sizes
+
+
+def test_kl_early_stop_ends_all_epochs():
+    agent = PPO(FakeEnv(), timesteps_per_batch=8, lr=1e-2, target_kl=1e-4)
+    # the first update moves the policy, the second minibatch trips the KL check
+    assert len(count_minibatches(agent, 8)) == 2
+
+
+def test_minibatches_are_even():
+    agent = PPO(FakeEnv(ep_len=9), timesteps_per_batch=9, n_updates_per_iteration=1, target_kl=1e9)
+    assert count_minibatches(agent, 9) == [3, 2, 2, 2]
