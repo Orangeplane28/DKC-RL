@@ -1,3 +1,4 @@
+import os
 from cnn import actor, critic
 import numpy as np
 from torch.utils.tensorboard import SummaryWriter #record data
@@ -55,6 +56,7 @@ class PPO:
         self.ent_coef = 0.01  #Entropy coefficient
         self.max_grad_norm = 0.5  #Gradient clipping
         self.target_kl = 0.02  #Target KL divergence for early stopping
+        self.checkpoint_every = 500000  #Timesteps between checkpoints
         self.render = False  #render
         for param, val in hyperparameters.items():
             setattr(self, param, val)
@@ -201,6 +203,7 @@ class PPO:
     def learn(self, totalTimesteps):
         timesN = 0
         iN = 0  #Iterations and timesteps run so far
+        next_checkpoint = self.checkpoint_every
         while timesN < totalTimesteps:
             #ALGORITHM STEP 3: collect data with actor policy
             batch_obs, batch_acts, batch_log_probs, batch_lens, batch_rews, batch_vals, batch_dones, batch_bootstrap_vals = self.rollout()
@@ -292,8 +295,10 @@ class PPO:
             #progress
             self._log_summary()
 
-            #save checkpoint every 500k steps
-            if timesN % 500000 == 0 and timesN > 0:
+            #batch sizes are uneven, so timesN never lands exactly on the interval
+            if timesN >= next_checkpoint:
+                next_checkpoint += self.checkpoint_every
+                os.makedirs("ckpts", exist_ok=True)
                 self.save(f"ckpts/dkc_ppo_{timesN}.pth")
         self.writer.close()
 

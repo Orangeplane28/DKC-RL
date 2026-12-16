@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
 import torch
@@ -74,3 +76,10 @@ def test_critic_trains_toward_raw_returns(monkeypatch):
     # one-step episodes paying 100, so every return is exactly 100 whatever V says
     PPO(FakeEnv(ep_len=1, reward=100.0), timesteps_per_batch=8).learn(8)
     assert targets and targets == pytest.approx([100.0] * len(targets), abs=1e-3)
+
+
+def test_checkpoints_when_a_batch_passes_the_interval():
+    agent = PPO(FakeEnv(), timesteps_per_batch=8, checkpoint_every=10)
+    agent.learn(40)
+    steps = sorted(int(p.stem.split("_")[-1]) for p in Path("ckpts").glob("*.pth"))
+    assert steps == [16, 24, 32, 40]
