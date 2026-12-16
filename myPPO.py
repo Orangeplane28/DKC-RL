@@ -9,13 +9,13 @@ import time
 import torch
 import torch.nn as nn
 from torch.optim import Adam
-#from torch.distributions import MultivariateNormal for continuous 
-from torch.distributions import Categorical  
+#from torch.distributions import MultivariateNormal for continuous
+from torch.distributions import Categorical
 
 
 class PPO:
     def __init__(self, env, **hyperparameters):
-	#Tensorflow:
+        #Tensorflow:
         self.writer = SummaryWriter('logs/')
         #intialize hyperparameters
         self._init_hyperparameters(hyperparameters)
@@ -24,15 +24,15 @@ class PPO:
         #frameStack(4) -> (4, 84, 84, 1)
         self.obs_shape = env.observation_space.shape
         #ActionDWrapper
-        self.act_dim = env.action_space.n        
+        self.act_dim = env.action_space.n
         #Initialize actor and critic networks -> input channels = 4 stacked frames
         self.actor = actor(input_channels=4, action_dim=self.act_dim)
         self.critic = critic(input_channels=4)
-        
+
         #Initialize optimizers
         self.actor_optim = Adam(self.actor.parameters(), lr=self.lr, eps=1e-5)
         self.critic_optim = Adam(self.critic.parameters(), lr=self.lr, eps=1e-5)
-        
+
         #tracking
         self.logger = {
             'delta_t': 0,
@@ -41,7 +41,7 @@ class PPO:
             'batch_lens': [],
             'batch_rews': [],
         }
-        
+
     def _init_hyperparameters(self, hyperparameters):
         #hyperparameters
         self.timesteps_per_batch = 2048  # Timesteps per batch
@@ -66,37 +66,37 @@ class PPO:
                 obs = obs.squeeze(-1)  #(4, 84, 84, 1) -> (4, 84, 84)
             #to tensor
             obs = torch.FloatTensor(obs) / 255.0  #-> [0, 1]
-        
+
         return obs
-    
-    def get_action(self, obs):
+
+    def get_action(self, obs, deterministic=False):
         #action from actor network
         #get step observation
         obs = self._process_observation(obs)
-        
+
         #action logits from actor
         logits = self.actor(obs)
-        
+
         #categorical distribution
         dist = Categorical(logits=logits)
-        
+
         #Sample action:
-        action = dist.sample()  #integer 0-6 -> DKC has 7 possible actions from wrapper
+        action = torch.argmax(logits, dim=-1) if deterministic else dist.sample()  #integer 0-6 -> DKC has 7 possible actions from wrapper
         log_prob = dist.log_prob(action)
-        
+
         return action.item(), log_prob.detach()
-    
+
     def evaluate(self, batch_obs, batch_acts):
         #critic network for value V in observation of timestep k in batch_obs
         V = self.critic(batch_obs).squeeze()
-        
+
         #get log probs of actions
         mean = self.actor(batch_obs)
         dist = Categorical(logits=mean) #categorical distribution
         log_probs = dist.log_prob(batch_acts)
 
         return V, log_probs, dist.entropy() #entropy = how unpredictable
-    
+
     def compute_retn(self, brews):
         #return per episode per batch
         batch_retn = []
@@ -122,12 +122,13 @@ class PPO:
         batch_lens = []            # episodic lengths in batch
         batch_dones = []            #Done
         batch_vals = []             #GAE value estiamte
+        batch_bootstrap_vals = []   #FIX: V(final obs) if truncated, 0 if terminated
         # Rewards this episode
         ep_rews = []
         ep_vals = []
         ep_dones = []
         # Number of timesteps run so far this batch
-        t = 0 
+        t = 0
         while t < self.timesteps_per_batch: #ALGORITHM STEP 2: for k do ...
             ep_rews = []
             ep_vals = []
@@ -135,11 +136,10 @@ class PPO:
 
             obs, _ = self.env.reset()
             done = False
-            
+
             for ep_t in range(self.max_timesteps_per_episode):
                 if self.render:
                     self.env.render()
-                ep_dones.append(done)
 
                 #ALGORITHM STEP 3: collect set of data by running policy
                 #Increment timesteps ran
@@ -152,10 +152,11 @@ class PPO:
                 val = self.critic(obs_tensor)
                 obs, rew, terminated, truncated, _ = self.env.step(action)
                 done = terminated or truncated
-            
+
                 #collect info
                 ep_rews.append(rew)
                 ep_vals.append(val.flatten().item())
+                ep_dones.append(done)
 
                 batch_acts.append(action)
                 batch_log_probs.append(log_prob)
@@ -163,9 +164,12 @@ class PPO:
                 if done:
                     break
 
+            with torch.no_grad():
+                batch_bootstrap_vals.append(self.critic(self._process_observation(obs)).flatten().item() if (truncated and not terminated) else 0.0)
+
             #episodic length and rewards
             batch_lens.append(ep_t + 1) # plus 1 because timestep starts at 0
-            batch_rews.append(ep_rews) 
+            batch_rews.append(ep_rews)
             batch_vals.append(ep_vals)
             batch_dones.append(ep_dones)
 
@@ -183,23 +187,23 @@ class PPO:
         self.logger['batch_lens'] = batch_lens
         self.logger['batch_rews'] = batch_rews
 
-        return batch_obs, batch_acts, batch_log_probs, batch_retn, batch_lens, batch_rews, batch_vals, batch_dones
-            
+        return batch_obs, batch_acts, batch_log_probs, batch_retn, batch_lens, batch_rews, batch_vals, batch_dones, batch_bootstrap_vals
 
 
-    def calculate_gae(self, rewards, values, dones):
+
+    def calculate_gae(self, rewards, values, dones, bootstrap_vals):
         #GAE will consider immediate and loing term potential rewards, and find balance for optimal action
         batch_advantages = []
-        for ep_rews, ep_vals, ep_dones in zip(rewards, values, dones):
+        for ep_rews, ep_vals, ep_dones, bootstrap_val in zip(rewards, values, dones, bootstrap_vals):
             advantages = []
             last_advantage = 0
 
             for t in reversed(range(len(ep_rews))):
                 if t + 1 < len(ep_rews):
                     #TD Residue, how surprising is next state value according to current V
-                    delta = ep_rews[t] + self.gamma * ep_vals[t+1] * (1 - ep_dones[t+1]) - ep_vals[t]
+                    delta = ep_rews[t] + self.gamma * ep_vals[t+1] * (1 - ep_dones[t]) - ep_vals[t]
                 else:
-                    delta = ep_rews[t] - ep_vals[t]
+                    delta = ep_rews[t] + self.gamma * bootstrap_val - ep_vals[t]
                 #GAE=
                 advantage = delta + self.gamma * self.lam * (1 - ep_dones[t]) * last_advantage
                 last_advantage = advantage
@@ -210,15 +214,15 @@ class PPO:
         return torch.tensor(batch_advantages, dtype=torch.float)
 
 
-    
+
     def learn(self, totalTimesteps):
         timesN = 0
         iN = 0  #Iterations and timesteps run so far
         while timesN < totalTimesteps:
             #ALGORITHM STEP 3: collect data with actor policy
-            batch_obs, batch_acts, batch_log_probs, batch_retn, batch_lens, batch_rews, batch_vals, batch_dones = self.rollout()
-            
-            #number of timesteps this batch   
+            batch_obs, batch_acts, batch_log_probs, batch_retn, batch_lens, batch_rews, batch_vals, batch_dones, batch_bootstrap_vals = self.rollout()
+
+            #number of timesteps this batch
             timesN += np.sum(batch_lens)
             iN += 1
             #logger
@@ -228,15 +232,15 @@ class PPO:
             with torch.no_grad():
                 #value function at timestep k
                 V = self.critic(batch_obs).squeeze()
-            
+
             #ALGORITHM STEP 5: calculate advantage function
-            Ak = self.calculate_gae(batch_rews, batch_vals, batch_dones)
+            Ak = self.calculate_gae(batch_rews, batch_vals, batch_dones, batch_bootstrap_vals)
             #normalize advtantage
             #Ak = (Ak - Ak.mean()) / (Ak.std() + 1e-10)
             Ak = (Ak - Ak.mean()) / (Ak.std() + 1e-10)
-            batch_retn = Ak + V.detach() 
+            batch_retn = Ak + V.detach()
 
-            #update policy 
+            #update policy
             step = batch_obs.size(0)
             inds = np.arange(step)
             minibatch_size = step // self.num_minibatches
@@ -251,7 +255,7 @@ class PPO:
 
                 self.actor_optim.param_groups[0]["lr"] = new_lr
                 self.critic_optim.param_groups[0]["lr"] = new_lr
-                
+
                 for i in range(0, step, minibatch_size):
                     #optimize PPO using minibatches
                     end = i + minibatch_size
@@ -295,14 +299,14 @@ class PPO:
                     nn.utils.clip_grad_norm_(self.actor.parameters(), self.max_grad_norm)
                     self.actor_optim.step()
 
-                    #Critic -> Calculate gradients and backward propagation     
-                    self.critic_optim.zero_grad()    
+                    #Critic -> Calculate gradients and backward propagation
+                    self.critic_optim.zero_grad()
                     critic_loss.backward()
                     #norm of gradient, and clipped if too big
                     nn.utils.clip_grad_norm_(self.critic.parameters(), self.max_grad_norm)
                     self.critic_optim.step()
 
-		#log in tensorflow
+                #log in tensorflow
                 self.writer.add_scalar('Loss/actor_loss', actor_loss.item(), timesN)
                 self.writer.add_scalar('Loss/critic_loss', critic_loss.item(), timesN)
                 self.writer.add_scalar('Loss/entropy', entropy_loss.item(), timesN)
@@ -316,14 +320,14 @@ class PPO:
                 self.save(f"ckpts/dkc_ppo_{timesN}.pth")
         self.writer.close()
 
-    #methods for convenience
+    #methods for convenience, not too important
     def _log_summary(self):
         """Print training summary"""
         delta_t = self.logger['timesteps']
         i_so_far = self.logger['iterations']
         avg_ep_lens = np.mean(self.logger['batch_lens'])
         avg_ep_rews = np.mean([np.sum(ep_rews) for ep_rews in self.logger['batch_rews']])
-        
+
         print(f"\n{'='*60}")
         print(f"Iteration {i_so_far}")
         print(f"{'='*60}")
@@ -332,11 +336,11 @@ class PPO:
         print(f"Timesteps So Far: {delta_t:,}")
         print(f"{'='*60}\n")
 
-	#IMPORTANT: to save logs in tenserflow
+        #IMPORTANT: to save logs in tenserflow
         self.writer.add_scalar('Train/avg_episode_reward', avg_ep_rews, delta_t)
         self.writer.add_scalar('Train/avg_episode_length', avg_ep_lens, delta_t)
         self.writer.add_scalar('Train/iterations', i_so_far, delta_t)
-    
+
     def save(self, filepath):
         """Save model checkpoint"""
         torch.save({
@@ -346,7 +350,7 @@ class PPO:
             'critic_optim_state_dict': self.critic_optim.state_dict(),
         }, filepath)
         print(f"✓ Model saved to {filepath}")
-    
+
     def load(self, filepath):
         """Load model checkpoint"""
         checkpoint = torch.load(filepath, weights_only=False)
@@ -355,8 +359,3 @@ class PPO:
         self.actor_optim.load_state_dict(checkpoint['actor_optim_state_dict'])
         self.critic_optim.load_state_dict(checkpoint['critic_optim_state_dict'])
         print(f"✓ Model loaded from {filepath}")
-
-
-
-
-
