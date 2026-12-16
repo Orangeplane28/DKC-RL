@@ -39,7 +39,7 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - No frame skip: one step = one emulator frame (1/60 s).
 - `myPPO.py`: separate actor/critic Nature-CNNs (`cnn.py`), GAE, clipped surrogate, entropy bonus, MSE value loss, grad clip 0.5, linear LR anneal, KL early stop.
 - Entry points: `THETRAINING.py` (custom PPO, 10M), `diagnostic_run.py` (custom PPO, 200k), `SB3Training.py` (SB3 with the same config and overrides), `hyperparameter_tuning.py` (Ray Tune + Optuna, writes `config_tuned.json` in `config.json` layout).
-- Eval/analysis: `evaluate.py` (the eval protocol: random vs stochastic vs deterministic, any number of `.pth`/`.zip`), `compare.py` (`evaluate.py` on the newest SB3 run and the custom run with the same config and seed), `eval_diag.py` (superseded by `evaluate.py`), `validate.py` (RAM checks), `save.py`/`replay_saved.py` (recordings).
+- Eval/analysis: `evaluate.py` (the eval protocol: random vs stochastic vs deterministic, any number of `.pth`/`.zip`), `compare.py` (`evaluate.py` on the newest SB3 run and the custom run with the same config and seed), `validate.py` (RAM checks), `save.py`/`replay_saved.py` (recordings).
 - Setup on a fresh machine: `pip install -r requirements.txt`, then once `python -m retro.import roms/`. Dev extras (tests, tuning, recording): `requirementstest.txt`.
 
 ## Reward (`TheRewards.py`)
