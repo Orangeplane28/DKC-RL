@@ -5,6 +5,7 @@ from gymnasium import spaces
 
 import makeenviornment
 from ActionDWrapper import ActionDWrapper
+from TheRewards import TheRewards
 
 BUTTONS = ['B', 'Y', 'SELECT', 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'A', 'X', 'L', 'R']
 
@@ -60,3 +61,42 @@ def test_dkc_env_pipeline(monkeypatch):
 def test_action_mapping(action, pressed):
     out = ActionDWrapper(FakeRetro()).action(action)
     assert {b for b, on in zip(BUTTONS, out) if on} == pressed
+
+
+def run(env, actions):
+    env.reset()
+    return [env.step(a)[1] for a in actions]
+
+
+def test_section_pays_once():
+    # 80 crossed, back below it, 80 crossed again, then 120
+    env = TheRewards(FakeRetro(xs=[54, 54, 81, 70, 85, 121]))
+    assert run(env, [1] * 5) == pytest.approx([-0.05, 5.95, -0.05, -0.05, 5.95])
+
+
+def test_jump_over_several_sections_pays_one():
+    env = TheRewards(FakeRetro(xs=[54, 54, 300, 301, 320]))
+    assert run(env, [1] * 4) == pytest.approx([-0.05, 5.95, -0.05, 5.95])
+
+
+def test_reset_clears_section_state():
+    env = TheRewards(FakeRetro(xs=[54, 54, 81]))
+    assert run(env, [1] * 2) == run(env, [1] * 2) == pytest.approx([-0.05, 5.95])
+
+
+def test_x_reads_16_bits():
+    env = TheRewards(FakeRetro(xs=[54, 600, 500]))
+    env.reset()
+    env.step(1)
+    info = env.step(1)[4]
+    assert (info["x"], info["best_x"]) == (500, 600)
+
+
+def test_score_death_and_left():
+    env = TheRewards(FakeRetro(lives=[5, 5, 5, 5, 4], scores=[254, 255, 0, 0, 0]))
+    env.reset()
+    assert env.step(1)[1] == pytest.approx(9.95)
+    assert env.step(1)[1] == pytest.approx(-0.05)  # score wraps 255 -> 0
+    assert env.step(2)[1] == pytest.approx(-0.55)
+    _, reward, terminated, _, _ = env.step(1)
+    assert reward == pytest.approx(-150.05) and terminated
