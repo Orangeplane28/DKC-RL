@@ -270,7 +270,7 @@ class PPO:
 
                     #Actor -> Calculate gradients and backwards propagation
                     self.actor_optim.zero_grad()
-                    actor_loss.backward(retain_graph=True)
+                    actor_loss.backward()
                     #clip gradient, gradient too big = hinder convergence
                     nn.utils.clip_grad_norm_(self.actor.parameters(), self.max_grad_norm)
                     self.actor_optim.step()
