@@ -48,7 +48,7 @@ def theTuning():
         "lam": tune.uniform(0.9, 0.99),
         "ent_coef": tune.loguniform(0.001, 0.1),
         "n_updates_per_iteration": tune.choice([4, 8, 10]),
-        "timesteps_per_batch": tune.choice([512, 1024, 2048])
+        "num_minibatches": tune.choice([2048 // batch_size for batch_size in (512, 1024, 2048)])  #2048 = timesteps_per_batch
     }
     
     #smart tune
