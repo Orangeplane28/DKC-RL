@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Train Stable Baselines 3 PPO on DKC Level 1 (3M timesteps)
-For fair comparison with Custom PPO
+Uses its own hyperparameters, so not yet a fair comparison with Custom PPO
 """
 import json
 import os
@@ -35,11 +35,6 @@ def train_sb3_ppo():
     print("="*70)
     print("  STABLE BASELINES 3 PPO - Level 1 Training")
     print("="*70)
-    
-    # Load same hyperparameters for fair comparison
-#    print("\n[1/3] Loading optimized hyperparameters...")
- #   with open('best_hyperparameters.json', 'r') as f:
-  #      custom_config = json.load(f)
     
     sb3_config = {
     'policy': 'CnnPolicy',
@@ -75,7 +70,7 @@ def train_sb3_ppo():
     model = PPO(**sb3_config, env=env, device=device)
     
     print("✓ SB3 agent initialized")
-    print(f"  - Using same hyperparameters as Custom PPO")
+    print(f"  - Hyperparameters: SB3 config above, not the Custom PPO ones")
     print(f"  - Architecture: CnnPolicy (Nature DQN)")
     
     # Create directories

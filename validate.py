@@ -11,7 +11,7 @@ jumped more than JUMP_LIMIT px (wrap / reset / teleport). It also writes a CSV t
 screenshots every SHOT_EVERY frames with the values printed on them, so you can check
 by eye that the numbers grow as DK visibly advances.
 
-Usage:  python3 validate_x.py [comparison_models/custom_ppo_diag_20260930_100605.pth]
+Usage:  python3 validate.py [comparison_models/custom_ppo_diag_20260930_100605.pth]
 """
 import csv
 import os

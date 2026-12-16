@@ -29,7 +29,7 @@ def train_custom_ppo():
     print("  STARTING CUSTOM PPO TRAINING")
     print("  - Level: Only First Level")
     print("  - Timesteps: 10,000,000")
-    print("  - Checkpoints: Every 100k steps -> comparison_models/")
+    print("  - Checkpoints: Every 500k steps -> ckpts/")
     print("="*100 + "\n")
     
     try:
