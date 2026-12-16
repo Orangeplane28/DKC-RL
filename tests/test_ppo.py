@@ -83,3 +83,22 @@ def test_checkpoints_when_a_batch_passes_the_interval():
     agent.learn(40)
     steps = sorted(int(p.stem.split("_")[-1]) for p in Path("ckpts").glob("*.pth"))
     assert steps == [16, 24, 32, 40]
+
+
+def test_everything_lives_on_one_device():
+    agent = PPO(FakeEnv(), timesteps_per_batch=4)
+    batch_obs, batch_acts, batch_log_probs = agent.rollout()[:3]
+    assert batch_obs.shape == (4, 4, 84, 84)
+    tensors = [batch_obs, batch_acts, batch_log_probs, *agent.actor.parameters(), *agent.critic.parameters()]
+    assert {t.device.type for t in tensors} == {"cuda" if torch.cuda.is_available() else "cpu"}
+
+
+def test_save_load_round_trip():
+    agent = PPO(FakeEnv(), timesteps_per_batch=4)
+    agent.learn(4)
+    agent.save("a.pth")
+    other = PPO(FakeEnv(), timesteps_per_batch=4)
+    other.load("a.pth")
+    for p, q in zip(agent.actor.parameters(), other.actor.parameters()):
+        assert torch.equal(p, q)
+    other.learn(4)

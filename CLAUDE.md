@@ -29,7 +29,7 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - RAM is used for reward and evaluation only, never as policy input (observations stay pixels).
 - The emulator is deterministic and every episode starts from the same state, so N deterministic eval episodes are one trajectory. Evaluate with stochastic episodes and/or deterministic episodes after a random 0–30 no-op start.
 - Baseline = same config with `section_reward = 0`, so the comparison differs in one setting only.
-- Compute: an RTX 3070 Ti (laptop) is visible to PyTorch in WSL and custom PPO should use it. Runs so far were CPU-only, ~85 steps/s (200k steps ≈ 40 min).
+- Compute: an RTX 3070 Ti (laptop) is visible to PyTorch in WSL and custom PPO uses it (`agent.device`). Runs before 2026-12-16 were CPU-only, ~85 steps/s (200k steps ≈ 40 min).
 
 ## Pipeline (confirmed in code)
 `makeenviornment.make_dkc_env()`:

@@ -5,7 +5,6 @@ import os
 from datetime import datetime
 from makeenviornment import make_dkc_env
 from myPPO import PPO
-import torch
 import traceback #traceback is useful for e.message
 
 def train_custom_ppo():
@@ -17,14 +16,10 @@ def train_custom_ppo():
     with open('best_hyperparameters.json', 'r') as f:
        best_config = json.load(f)
 
-    #GPU
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    if torch.cuda.is_available():
-        print(f"  GPU: {torch.cuda.get_device_name(0)}")
-
     #DKC environment and agent
     env = make_dkc_env()
     agent = PPO(env, **best_config)
+    print(f"  Device: {agent.device}")
 
     #will compare later
     os.makedirs("comparison_models", exist_ok=True)

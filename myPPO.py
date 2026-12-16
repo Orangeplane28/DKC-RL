@@ -27,8 +27,9 @@ class PPO:
         #ActionDWrapper
         self.act_dim = env.action_space.n
         #Initialize actor and critic networks -> input channels = 4 stacked frames
-        self.actor = actor(input_channels=4, action_dim=self.act_dim)
-        self.critic = critic(input_channels=4)
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.actor = actor(input_channels=4, action_dim=self.act_dim).to(self.device)
+        self.critic = critic(input_channels=4).to(self.device)
 
         #Initialize optimizers
         self.actor_optim = Adam(self.actor.parameters(), lr=self.lr, eps=1e-5)
@@ -64,10 +65,10 @@ class PPO:
     def _process_observation(self, obs):
         if isinstance(obs, np.ndarray):
             #squeeze if last dimension if = 1
-            if obs.ndim == 4 and obs.shape[-1] == 1:
+            if obs.shape[-1] == 1:
                 obs = obs.squeeze(-1)  #(4, 84, 84, 1) -> (4, 84, 84)
             #to tensor
-            obs = torch.FloatTensor(obs) / 255.0  #-> [0, 1]
+            obs = torch.as_tensor(obs, dtype=torch.float, device=self.device) / 255.0  #-> [0, 1]
 
         return obs
 
@@ -159,13 +160,10 @@ class PPO:
             batch_vals.append(ep_vals)
             batch_dones.append(ep_dones)
 
-        processed_obs = []
-        for obs in batch_obs:
-            processed_obs.append(self._process_observation(obs).numpy())
         # data as tensors
-        batch_obs = torch.FloatTensor(np.array(processed_obs))
-        batch_acts = torch.LongTensor(batch_acts)
-        batch_log_probs = torch.FloatTensor(batch_log_probs)
+        batch_obs = self._process_observation(np.array(batch_obs))
+        batch_acts = torch.tensor(batch_acts, device=self.device)
+        batch_log_probs = torch.cat(batch_log_probs)
 
         self.logger['batch_lens'] = batch_lens
         self.logger['batch_rews'] = batch_rews
@@ -194,8 +192,8 @@ class PPO:
 
             batch_advantages.extend(advantages)
 
-        batch_advantages = torch.tensor(batch_advantages, dtype=torch.float)
-        batch_vals = torch.tensor([v for ep_vals in values for v in ep_vals], dtype=torch.float)
+        batch_advantages = torch.tensor(batch_advantages, dtype=torch.float, device=self.device)
+        batch_vals = torch.tensor([v for ep_vals in values for v in ep_vals], dtype=torch.float, device=self.device)
         return batch_advantages, batch_advantages + batch_vals
 
 
@@ -335,7 +333,7 @@ class PPO:
 
     def load(self, filepath):
         """Load model checkpoint"""
-        checkpoint = torch.load(filepath, weights_only=False)
+        checkpoint = torch.load(filepath, map_location=self.device, weights_only=False)
         self.actor.load_state_dict(checkpoint['actor_state_dict'])
         self.critic.load_state_dict(checkpoint['critic_state_dict'])
         self.actor_optim.load_state_dict(checkpoint['actor_optim_state_dict'])
