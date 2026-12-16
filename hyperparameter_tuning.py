@@ -100,10 +100,12 @@ def theTuning():
     for param, value in best_config.items():
         print(f"  {param:20s}: {value}")
     
-    #save best_config
-    with open("best_hyperparameters.json", 'w') as f:
-        json.dump(best_config, f, indent=2)
-    print("\nHyperparameters Saved: best_hyperparameters.json")
+    #same layout as config.json, copy it over to train with it
+    cfg = load_config()
+    cfg["ppo"].update(best_config)
+    with open("config_tuned.json", 'w') as f:
+        json.dump(cfg, f, indent=2)
+    print("\nConfig Saved: config_tuned.json")
     print(f"Best reward: {best_result.metrics['episode_reward_mean']:.2f}")
     
     ray.shutdown()
