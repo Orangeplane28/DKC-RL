@@ -196,7 +196,7 @@ class PPO:
 
 
 
-    def learn(self, totalTimesteps):
+    def learn(self, totalTimesteps, callback=None):
         timesN = 0
         iN = 0  #Iterations and timesteps run so far
         next_checkpoint = self.checkpoint_every
@@ -289,6 +289,8 @@ class PPO:
                     break
             #progress
             self._log_summary()
+            if callback:
+                callback(self)
 
             #batch sizes are uneven, so timesN never lands exactly on the interval
             if timesN >= next_checkpoint:

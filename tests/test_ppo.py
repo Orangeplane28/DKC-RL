@@ -137,3 +137,9 @@ def test_kl_early_stop_ends_all_epochs():
 def test_minibatches_are_even():
     agent = PPO(FakeEnv(ep_len=9), timesteps_per_batch=9, n_updates_per_iteration=1, target_kl=1e9)
     assert count_minibatches(agent, 9) == [3, 2, 2, 2]
+
+
+def test_learn_calls_back_every_iteration():
+    seen = []
+    PPO(FakeEnv(), timesteps_per_batch=8).learn(24, callback=lambda a: seen.append(int(a.logger['timesteps'])))
+    assert seen == [8, 16, 24]

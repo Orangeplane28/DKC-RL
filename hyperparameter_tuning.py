@@ -12,26 +12,27 @@ from makeenviornment import make_dkc_env
 from myPPO import PPO
 import json
 
+TRIAL_STEPS = 100000
+
 def train_tune(config):
     """Training function for Ray Tune"""
     env = make_dkc_env()
     agent = PPO(env, **config)
     
-    #hyperparameter refinement:
-    for i in range(10):  #10 iterations of training
-        agent.learn(totalTimesteps=10000) #10k steps per iteration
-        
+    def report(agent):
         # Calculate metrics from logger
         avg_ep_rews = sum([sum(ep_rews) for ep_rews in agent.logger['batch_rews']]) / len(agent.logger['batch_rews'])
         avg_ep_lens = sum(agent.logger['batch_lens']) / len(agent.logger['batch_lens'])
         
         #Report metrics to Ray Tune - newer API uses dict
         tune.report({
+            "timesteps": int(agent.logger['timesteps']),
             "episode_reward_mean": avg_ep_rews,
             "episode_length_mean": avg_ep_lens
         })
-	
-    
+
+    #one learn() call, so the LR schedule spans the whole trial
+    agent.learn(totalTimesteps=TRIAL_STEPS, callback=report)
     env.close()
 
 def theTuning():
@@ -57,8 +58,9 @@ def theTuning():
     scheduler = ASHAScheduler(
         metric="episode_reward_mean",
         mode="max",
-        max_t=10,  # 10 iterations per trial
-        grace_period=1,
+        time_attr="timesteps",
+        max_t=TRIAL_STEPS,
+        grace_period=10000,
         reduction_factor=2
     )
     
