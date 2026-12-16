@@ -42,7 +42,7 @@ def evaluate_custom_ppo(model_path, num_episodes=10):
         
         while not done:
             with torch.no_grad():
-                action, _ = agent.get_action(obs)
+                action, _ = agent.get_action(obs, deterministic=True)
             
             obs, reward, terminated, truncated, _ = env.step(action)
             done = terminated or truncated
