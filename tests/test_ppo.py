@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 import torch
 from gymnasium import spaces
+from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
 from myPPO import PPO
 
@@ -27,7 +28,8 @@ class FakeEnv:
     def step(self, action):
         self.t += 1
         end = self.t == self.ep_len
-        return self._obs(), self.reward, end and not self.truncate, end and self.truncate, {}
+        info = {"best_x": 50 + self.t, "reward_parts": {"score": self.reward, "time": 0.0}}
+        return self._obs(), self.reward, end and not self.truncate, end and self.truncate, info
 
 
 @pytest.fixture(autouse=True)
@@ -137,3 +139,31 @@ def test_learn_calls_back_every_iteration():
     seen = []
     PPO(FakeEnv(), timesteps_per_batch=8).learn(24, "run", callback=lambda a: seen.append(int(a.logger['timesteps'])))
     assert seen == [8, 16, 24]
+
+
+def logged(tag):
+    events = EventAccumulator("run").Reload()
+    return [e.value for e in events.Scalars(tag)]
+
+
+def test_logs_progress_and_reward_parts():
+    PPO(FakeEnv(reward=2.0), timesteps_per_batch=8).learn(16, "run")
+    assert logged("Train/furthest_x_max") == logged("Train/furthest_x_mean") == [54, 54]
+    assert logged("Reward/score") == logged("Train/avg_episode_reward") == [8, 8]
+    assert logged("Reward/time") == [0, 0]
+
+
+def test_logs_explained_variance():
+    agent = PPO(FakeEnv(), timesteps_per_batch=4)
+    adv, returns = torch.tensor([1.0, -1, 1, -1]), torch.tensor([3.0, -3, 3, -3])
+    agent.calculate_gae = lambda *a: (adv.to(agent.device), returns.to(agent.device))
+    agent.learn(4, "run")
+    assert logged("Loss/explained_variance") == pytest.approx([1 - 1 / 9])
+
+
+@pytest.mark.parametrize("lr, clipped", [(0.0, False), (1e-2, True)])
+def test_logs_clip_fraction(lr, clipped):
+    PPO(FakeEnv(), timesteps_per_batch=8, lr=lr, target_kl=1e9).learn(16, "run")
+    fractions = logged("Loss/clip_fraction")
+    assert len(fractions) == 2 and all(0 <= f <= 1 for f in fractions)
+    assert (fractions[0] > 0) == clipped

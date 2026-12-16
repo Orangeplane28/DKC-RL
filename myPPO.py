@@ -1,3 +1,4 @@
+from collections import Counter
 from cnn import actor, critic
 import numpy as np
 from torch.utils.tensorboard import SummaryWriter #record data
@@ -39,6 +40,8 @@ class PPO:
             'iterations': 0,
             'batch_lens': [],
             'batch_rews': [],
+            'batch_best_x': [],
+            'reward_parts': Counter(),
         }
 
     def _init_hyperparameters(self, hyperparameters):
@@ -108,6 +111,8 @@ class PPO:
         batch_dones = []            #Done
         batch_vals = []             #GAE value estiamte
         batch_bootstrap_vals = []   #V(final obs) if truncated, 0 if terminated
+        batch_best_x = []           #furthest x per episode
+        reward_parts = Counter()    #summed over the batch
         # Rewards this episode
         ep_rews = []
         ep_vals = []
@@ -135,13 +140,14 @@ class PPO:
                 with torch.no_grad():
                     action, log_prob = self.get_action(obs)
                     val = self.critic(self._process_observation(obs))
-                obs, rew, terminated, truncated, _ = self.env.step(action)
+                obs, rew, terminated, truncated, info = self.env.step(action)
                 done = terminated or truncated
 
                 #collect info
                 ep_rews.append(rew)
                 ep_vals.append(val.flatten().item())
                 ep_dones.append(done)
+                reward_parts.update(info["reward_parts"])
 
                 batch_acts.append(action)
                 batch_log_probs.append(log_prob)
@@ -154,6 +160,7 @@ class PPO:
             batch_rews.append(ep_rews)
             batch_vals.append(ep_vals)
             batch_dones.append(ep_dones)
+            batch_best_x.append(info["best_x"])
 
         # data as tensors
         batch_obs = self._process_observation(np.array(batch_obs))
@@ -162,6 +169,8 @@ class PPO:
 
         self.logger['batch_lens'] = batch_lens
         self.logger['batch_rews'] = batch_rews
+        self.logger['batch_best_x'] = batch_best_x
+        self.logger['reward_parts'] = reward_parts
 
         return batch_obs, batch_acts, batch_log_probs, batch_lens, batch_rews, batch_vals, batch_dones, batch_bootstrap_vals
 
@@ -211,12 +220,14 @@ class PPO:
 
             #ALGORITHM STEP 4 and 5: calculate advantage function and returns
             Ak, batch_retn = self.calculate_gae(batch_rews, batch_vals, batch_dones, batch_bootstrap_vals)
+            explained_var = 1 - Ak.var() / batch_retn.var()  #Ak = returns - V
             #normalize for the policy loss only, the critic regresses on raw returns
             Ak = (Ak - Ak.mean()) / (Ak.std() + 1e-10)
 
             #update policy
             step = batch_obs.size(0)
             inds = np.arange(step)
+            clip_fracs = []
             for _ in range(self.n_updates_per_iteration):
                 np.random.shuffle(inds)
 
@@ -242,6 +253,7 @@ class PPO:
                     #Probability ratio between new and old policy
                     logratios = curr_log_probs - mini_log_prob
                     ratios = torch.exp(logratios)
+                    clip_fracs.append(((ratios - 1).abs() > self.clip).float().mean().item())
 
                     #estimate and clip KL Divergence = difference in policy distribution
                     approx_kl = ((ratios - 1) - logratios).mean()
@@ -285,6 +297,8 @@ class PPO:
 
                 if approx_kl > self.target_kl:
                     break
+            self.writer.add_scalar('Loss/explained_variance', explained_var.item(), timesN)
+            self.writer.add_scalar('Loss/clip_fraction', np.mean(clip_fracs), timesN)
             #progress
             self._log_summary()
             if callback:
@@ -309,6 +323,7 @@ class PPO:
         print(f"{'='*60}")
         print(f"Average Episodic Length: {avg_ep_lens:.2f}")
         print(f"Average Episodic Return: {avg_ep_rews:.2f}")
+        print(f"Furthest x: {max(self.logger['batch_best_x'])}")
         print(f"Timesteps So Far: {delta_t:,}")
         print(f"{'='*60}\n")
 
@@ -316,6 +331,10 @@ class PPO:
         self.writer.add_scalar('Train/avg_episode_reward', avg_ep_rews, delta_t)
         self.writer.add_scalar('Train/avg_episode_length', avg_ep_lens, delta_t)
         self.writer.add_scalar('Train/iterations', i_so_far, delta_t)
+        self.writer.add_scalar('Train/furthest_x_max', max(self.logger['batch_best_x']), delta_t)
+        self.writer.add_scalar('Train/furthest_x_mean', np.mean(self.logger['batch_best_x']), delta_t)
+        for part, rew in self.logger['reward_parts'].items(): #per episode, sums to avg_episode_reward
+            self.writer.add_scalar(f'Reward/{part}', rew / len(self.logger['batch_lens']), delta_t)
 
     def save(self, filepath):
         """Save model checkpoint"""
