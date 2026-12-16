@@ -5,6 +5,7 @@ gymnasium>=1.0.0        # FrameStackObservation requires >=1.0
 stable-retro             # provides the `retro` import; NOT `gym-retro`
 torch                    # install a CUDA-matched build separately if using GPU
 tensorboard              # required by torch.utils.tensorboard.SummaryWriter
+matplotlib               # phase5.py plot
  
 # --- Baseline comparison (SB3Training.py, compare.py) ---
 stable-baselines3

@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 from datetime import datetime
 from pathlib import Path
@@ -31,7 +32,7 @@ def seed_all(seed, env):
 
 
 def make_run_dir(cfg):
-    run_dir = ROOT / "runs" / f"{cfg['name']}_{datetime.now():%Y%m%d_%H%M%S}"
+    run_dir = Path(os.environ.get("RUNS_DIR", ROOT / "runs")) / f"{cfg['name']}_{datetime.now():%Y%m%d_%H%M%S}"
     run_dir.mkdir(parents=True)
     (run_dir / "config.json").write_text(json.dumps(cfg, indent=2))
     commit = subprocess.check_output(["git", "describe", "--always", "--dirty", "--abbrev=40", "--exclude=*"], cwd=ROOT, text=True)
