@@ -65,6 +65,10 @@ Done (locally; GitHub's last commit is 2026-09-20 and has none of this):
 - 200k diagnostic run (`comparison_models/custom_ppo_diag_20260930_100605.pth`): learned to avoid LEFT, runs right x 54→450, dies at the first enemy.
 - Phase 1: section reward works in the real env; **not yet trained with**. `training.py` deleted, ROM and `.bk2` untracked.
 - Phase 2: all listed PPO/tuner bugs fixed, tests in `tests/` (run `pytest`). Every checkpoint so far predates these fixes. Critic loss is now on the reward scale (hundreds), not comparable with old logs.
+- Phase 3: `config.json` holds every setting; `THETRAINING.py`, `diagnostic_run.py` and the tuner read it, with command-line overrides (`name=baseline_s1 seed=1 reward.section_reward=0`). numpy, torch and env are seeded. Runs write config, commit, TensorBoard logs and checkpoints to `runs/<name>_<timestamp>/` (put the seed in the name). Logged: explained variance, clip fraction, furthest x (max and mean) and each reward component. Checked with two iterations on the real emulator.
+
+Open question:
+- Does training make progress worse than random? In the Phase 3 smoke test the nearly untrained policy averaged furthest x ~1,150 and ~1,275 in its two iterations (2 episodes each, best 1,291), while the old 200k agent died at ~450. Either the policy locked onto one bad behaviour, or the comparison is unfair: stochastic episodes vs one deterministic episode, one seed, few episodes, and the old agent predates the Phase 2 fixes. `evaluate.py` (Phase 4) has to settle it by measuring all policies identically.
 
 Open problems:
 - The GitHub repo was public with `roms/DonkeyKongCountry.sfc` in history (owner is making it private). Purge history only on my explicit request, before any public release.
