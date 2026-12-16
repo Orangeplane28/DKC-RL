@@ -46,8 +46,8 @@ def theTuning():
         "clip": tune.uniform(0.1, 0.3),
         "lam": tune.uniform(0.9, 0.99),
         "ent_coef": tune.loguniform(0.001, 0.1),
-        "n_epochs": tune.choice([4, 8, 10]),
-        "batch_size": tune.choice([512, 1024, 2048])
+        "n_updates_per_iteration": tune.choice([4, 8, 10]),
+        "timesteps_per_batch": tune.choice([512, 1024, 2048])
     }
     
     #smart tune

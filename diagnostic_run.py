@@ -21,10 +21,6 @@ TOTAL_STEPS = 200_000
 
 with open("best_hyperparameters.json") as f:
     config = json.load(f)
-# These two keys never reached PPO (it reads n_updates_per_iteration /
-# timesteps_per_batch); drop them so the logged config reflects what actually runs.
-config.pop("n_epochs", None)
-config.pop("batch_size", None)
 
 print("Device available:", "cuda" if torch.cuda.is_available() else "cpu",
       "(note: myPPO does not move networks to GPU, so this run is CPU-bound)")

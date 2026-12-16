@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import numpy as np
@@ -102,3 +103,13 @@ def test_save_load_round_trip():
     for p, q in zip(agent.actor.parameters(), other.actor.parameters()):
         assert torch.equal(p, q)
     other.learn(4)
+
+
+def test_unknown_hyperparameter_raises():
+    with pytest.raises(TypeError, match="n_epochs"):
+        PPO(FakeEnv(), n_epochs=4)
+
+
+def test_saved_hyperparameters_are_all_known():
+    config = json.loads((Path(__file__).parents[1] / "best_hyperparameters.json").read_text())
+    assert PPO(FakeEnv(), **config).lr == config["lr"]

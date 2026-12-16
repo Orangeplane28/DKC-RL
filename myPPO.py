@@ -60,6 +60,8 @@ class PPO:
         self.checkpoint_every = 500000  #Timesteps between checkpoints
         self.render = False  #render
         for param, val in hyperparameters.items():
+            if not hasattr(self, param):
+                raise TypeError(f"unknown hyperparameter: {param}")
             setattr(self, param, val)
 
     def _process_observation(self, obs):
