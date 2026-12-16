@@ -1,0 +1,9 @@
+-r requirements.txt
+ 
+# Hyperparameter search (hyperparameter_tuning.py)
+ray[tune]
+optuna
+ 
+# Manual play / episode recording & playback
+pygame
+ 

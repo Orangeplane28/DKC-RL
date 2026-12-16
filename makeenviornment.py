@@ -16,7 +16,7 @@ def make_dkc_env(
     render_mode= None):
 
     env = retro.make(
-        game="DonkeyKongCountry-Snes",
+        game="DonkeyKongCountry-Snes-v0",
         #state=state,
         #scenario=scenario,
         render_mode=render_mode
