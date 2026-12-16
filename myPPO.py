@@ -135,9 +135,9 @@ class PPO:
 
                 #observation and step
                 batch_obs.append(obs)
-                action, log_prob = self.get_action(obs)
-                obs_tensor = self._process_observation(obs)
-                val = self.critic(obs_tensor)
+                with torch.no_grad():
+                    action, log_prob = self.get_action(obs)
+                    val = self.critic(self._process_observation(obs))
                 obs, rew, terminated, truncated, _ = self.env.step(action)
                 done = terminated or truncated
 
