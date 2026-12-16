@@ -29,7 +29,7 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - RAM is used for reward and evaluation only, never as policy input (observations stay pixels).
 - The emulator is deterministic and every episode starts from the same state, so N deterministic eval episodes are one trajectory. Evaluate with stochastic episodes and/or deterministic episodes after a random 0–30 no-op start.
 - Baseline = same config with `section_reward = 0`, so the comparison differs in one setting only.
-- Compute: an RTX 3070 Ti (laptop) is visible to PyTorch in WSL and custom PPO uses it (`agent.device`). Runs before 2026-12-16 were CPU-only, ~85 steps/s (200k steps ≈ 40 min).
+- Compute: an RTX 3070 Ti (laptop) is visible to PyTorch in WSL and custom PPO uses it (`agent.device`). Short benchmark: ~160 steps/s on GPU vs ~125 on CPU (200k steps ≈ 20 min); the one-env rollout is the bottleneck.
 
 ## Pipeline (confirmed in code)
 `makeenviornment.make_dkc_env()`:
@@ -40,7 +40,7 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - `myPPO.py`: separate actor/critic Nature-CNNs (`cnn.py`), GAE, clipped surrogate, entropy bonus, MSE value loss, grad clip 0.5, linear LR anneal, KL early stop.
 - Entry points: `THETRAINING.py` (custom PPO, 10M), `diagnostic_run.py` (custom PPO, 200k), `SB3Training.py` (SB3 baseline), `hyperparameter_tuning.py` (Ray Tune + Optuna).
 - Eval/analysis: `eval_diag.py` (trained vs random: reward, length, deaths, action mix; no furthest x until Phase 4), `compare.py` (custom vs SB3), `validate.py` (RAM checks), `save.py`/`replay_saved.py` (recordings).
-- Setup on a fresh machine: `pip install -r requirements.txt`, then once `python -m retro.import roms/`. Dev extras (tuning, recording): `requirementstest.txt`.
+- Setup on a fresh machine: `pip install -r requirements.txt`, then once `python -m retro.import roms/`. Dev extras (tests, tuning, recording): `requirementstest.txt`.
 
 ## Reward (`TheRewards.py`)
 - score (= bananas) delta × 10, wraparound guarded
@@ -64,6 +64,7 @@ Done (locally; GitHub's last commit is 2026-09-20 and has none of this):
 - Game id `-v0`; unused `torchvision` import removed; requirements files; .gitignore (checkpoints, logs, episodes; since Phase 1 also the ROM, `*.bk2` and RAM-tool outputs).
 - 200k diagnostic run (`comparison_models/custom_ppo_diag_20260930_100605.pth`): learned to avoid LEFT, runs right x 54→450, dies at the first enemy.
 - Phase 1: section reward works in the real env; **not yet trained with**. `training.py` deleted, ROM and `.bk2` untracked.
+- Phase 2: all listed PPO/tuner bugs fixed, tests in `tests/` (run `pytest`). Every checkpoint so far predates these fixes. Critic loss is now on the reward scale (hundreds), not comparable with old logs.
 
 Open problems:
 - The GitHub repo was public with `roms/DonkeyKongCountry.sfc` in history (owner is making it private). Purge history only on my explicit request, before any public release.
