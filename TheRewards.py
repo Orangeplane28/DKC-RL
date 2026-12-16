@@ -65,6 +65,8 @@ class TheRewards(gym.RewardWrapper):
 
         #pays once per new section_px stretch; at most one per step guards against bad RAM reads
         x = self._x()
+        if x > 5000: #side rooms (banana hoard) have their own x range, the level ends before 4900
+            x = self.prev_x
         if self.next_section is None:
             self.next_section = (x // self.section_px + 1) * self.section_px
             self.x_best = x

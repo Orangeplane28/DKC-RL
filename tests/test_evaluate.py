@@ -39,6 +39,14 @@ def test_leaving_the_level_completes_the_episode():
     assert (ep["furthest_x"], ep["length"]) == (4450, 4)
 
 
+def test_side_rooms_are_not_progress_or_completion():
+    env = TheRewards(FakeRetro(xs=[54, 52, 0, 45328, 45241, 0, 54, 81], lives=[5] * 8 + [4]))
+    ep = run_episode(env, lambda obs: 1, noops=0)
+    assert ep["died"] and not ep["completed"]
+    assert (ep["furthest_x"], ep["length"]) == (81, 8)
+    assert ep["return"] == pytest.approx(6 - 150 - 8 * 0.05)
+
+
 def test_custom_and_sb3_get_the_same_protocol(fake_retro):
     cfg = load_config(["name=sb3", "total_steps=16", "ppo.timesteps_per_batch=8"])
     train_sb3_ppo(cfg)
