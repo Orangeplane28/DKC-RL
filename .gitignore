@@ -24,3 +24,5 @@ dkc_tun/
 ram_trace.npz
 ram_search_*.png
 x_validation/
+roms/
+*.bk2
