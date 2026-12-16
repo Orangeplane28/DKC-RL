@@ -19,6 +19,7 @@ class TheRewards(gym.RewardWrapper):
         self.x_addr = 0x0B1B
         self.next_section = None
         self.x_best = None
+        self.prev_x = 0
 
     def _x(self):
         ram = self.env.unwrapped.get_ram()
@@ -30,6 +31,7 @@ class TheRewards(gym.RewardWrapper):
         self.prev_lives = info.get("lives", None)
         self.next_section = None
         self.x_best = None
+        self.prev_x = 0
         self.steps_since_score = 0
         return obs, info
 
@@ -71,6 +73,11 @@ class TheRewards(gym.RewardWrapper):
             self.next_section = (x // self.section_px + 1) * self.section_px
         self.x_best = max(self.x_best, x)
         info["x"], info["best_x"] = x, self.x_best
+
+        #leaving the level (x >= 4400) for the map resets x
+        info["completed"] = not terminated and self.prev_x - x > 4000
+        terminated = terminated or info["completed"]
+        self.prev_x = x
 
         #idle penalty
         if self.steps_since_score >= self.idle_threshold:

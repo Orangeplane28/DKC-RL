@@ -35,23 +35,21 @@ def load_policy(ckpt, env):
 def run_episode(env, policy, noops, video=None):
     obs, _ = env.reset()
     actions = Counter()
-    total, length, x, done = 0.0, 0, 0, False
+    total, length, done = 0.0, 0, False
     while not done:
         if length < noops:
             action = 0
         else:
             action = int(policy(obs))
             actions[ACTIONS[action]] += 1
-        obs, rew, died, truncated, info = env.step(action)
-        prev_x, x = x, info["x"]
-        completed = not died and prev_x - x > 4000  #leaving the level (x >= 4400) for the map resets x, the episode itself goes on
-        done = died or truncated or completed
+        obs, rew, terminated, truncated, info = env.step(action)
+        done = terminated or truncated
         total += rew
         length += 1
         if video:
             video.write(cv2.cvtColor(env.unwrapped.get_screen(), cv2.COLOR_RGB2BGR))
     return {"noops": noops, "furthest_x": info["best_x"], "length": length, "return": total,
-            "died": bool(died), "completed": completed, "actions": dict(actions)}
+            "died": terminated and not info["completed"], "completed": info["completed"], "actions": dict(actions)}
 
 
 def summarize(episodes):

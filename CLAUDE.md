@@ -47,6 +47,7 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - death (lives drop) −150, and the episode ends
 - LEFT −0.5; time −0.05/step; idle −0.05/step after 180 steps without score
 - section progress: +6 the first time DK reaches each new 40-px stretch of level x, max one per step
+- completing the level ends the episode as a true terminal (`info["completed"]`), no bonus
 - Native retro reward is not added (it was double-counted before).
 - Known flaw: when not progressing, per-step penalties (~−0.1) make dying before ~1,500 steps cheaper than surviving. Not yet fixed.
 - Known gap: the first hit only loses the partner Kong, which `lives` doesn't register, so it's free.
@@ -55,7 +56,7 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - `$7E:0B1B` 16-bit little-endian: DK level x. Clean within an episode; zeroed while the level reloads after a death (episodes end before that).
 - `$7E:00A4` 8-bit: coarse scroll/tile counter, ~64 px per step. Fallback progress signal.
 - `$7E:00C5`: follower Kong x (~15 px behind). `$01F2`: facing flag. `$28xx`/`$40xx` mirror `$00xx`/`$18xx`.
-- Level exit: x drops from 4,430-4,900 to ~0-104 in one step without a life lost (map screen, Ropey Rampage unlocked). Found with a save-state search, used by `evaluate.py` for completions. x can also jump ~140 px forward inside the level (seen at 2163).
+- Level exit: x drops from 4,430-4,900 to ~0-104 in one step without a life lost (map screen, Ropey Rampage unlocked). Found with a save-state search, used by `TheRewards` to detect completion. x can also jump ~140 px forward inside the level (seen at 2163).
 - Read via `self.env.unwrapped.get_ram()`; combine as `low + 256 * high`.
 
 ## State as of 2026-12-16
@@ -83,7 +84,6 @@ Does training make progress worse than random? Old 200k checkpoint, furthest x o
 - Still open: the same table for the two 200k learning-rate runs (`lr3e-5_s0`, `lr2.5e-4_s0`).
 
 Open problems:
-- Training episodes don't end when the level is completed: DK stays on the map until TimeLimit and can enter another level. Only matters once an agent finishes; fix before long runs.
 - The GitHub repo was public with `roms/DonkeyKongCountry.sfc` in history (owner is making it private). Purge history only on my explicit request, before any public release.
 
 ## Plan

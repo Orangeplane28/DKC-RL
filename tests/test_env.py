@@ -111,6 +111,29 @@ def test_reward_parts_sum_to_reward():
     assert reward == pytest.approx(-124.05)
 
 
+def test_completing_the_level_terminates_without_bonus():
+    env = TheRewards(FakeRetro(xs=[54, 4450, 4460, 104]))
+    env.reset()
+    for _ in range(2):
+        _, _, terminated, _, info = env.step(1)
+        assert not terminated and not info["completed"]
+    _, reward, terminated, truncated, info = env.step(1)
+    assert terminated and info["completed"] and not truncated
+    assert reward == pytest.approx(-0.05)
+
+    env.reset()
+    assert not env.step(1)[2]
+
+
+def test_death_near_the_exit_is_not_a_completion():
+    env = TheRewards(FakeRetro(xs=[54, 4450, 0], lives=[5, 5, 4]))
+    env.reset()
+    env.step(1)
+    _, reward, terminated, _, info = env.step(1)
+    assert terminated and not info["completed"]
+    assert reward == pytest.approx(-150.05)
+
+
 def test_section_reward_is_configurable(monkeypatch):
     monkeypatch.setattr(makeenviornment.retro, "make", lambda **kw: FakeRetro(xs=[54, 54, 81]))
     assert run(makeenviornment.make_dkc_env(section_reward=0), [1] * 2) == pytest.approx([-0.05, -0.05])
