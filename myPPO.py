@@ -1,4 +1,3 @@
-import os
 from cnn import actor, critic
 import numpy as np
 from torch.utils.tensorboard import SummaryWriter #record data
@@ -16,8 +15,6 @@ from torch.distributions import Categorical
 
 class PPO:
     def __init__(self, env, **hyperparameters):
-        #Tensorflow:
-        self.writer = SummaryWriter('logs/')
         #intialize hyperparameters
         self._init_hyperparameters(hyperparameters)
         #Environment:
@@ -196,7 +193,8 @@ class PPO:
 
 
 
-    def learn(self, totalTimesteps, callback=None):
+    def learn(self, totalTimesteps, run_dir, callback=None):
+        self.writer = SummaryWriter(run_dir)
         timesN = 0
         iN = 0  #Iterations and timesteps run so far
         next_checkpoint = self.checkpoint_every
@@ -295,8 +293,7 @@ class PPO:
             #batch sizes are uneven, so timesN never lands exactly on the interval
             if timesN >= next_checkpoint:
                 next_checkpoint += self.checkpoint_every
-                os.makedirs("ckpts", exist_ok=True)
-                self.save(f"ckpts/dkc_ppo_{timesN}.pth")
+                self.save(f"{run_dir}/ckpt_{timesN}.pth")
         self.writer.close()
 
     #methods for convenience, not too important

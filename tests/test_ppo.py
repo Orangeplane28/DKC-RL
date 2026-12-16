@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +20,7 @@ class FakeEnv:
         self.last_obs = self.rng.integers(0, 256, (4, 84, 84, 1), dtype=np.uint8)
         return self.last_obs
 
-    def reset(self):
+    def reset(self, seed=None):
         self.t = 0
         return self._obs(), {}
 
@@ -33,7 +32,7 @@ class FakeEnv:
 
 @pytest.fixture(autouse=True)
 def in_tmp_dir(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)  # PPO writes logs/ and ckpts/ to the cwd
+    monkeypatch.chdir(tmp_path)  # runs are written relative to the cwd
     torch.manual_seed(0)
     np.random.seed(0)
 
@@ -75,14 +74,14 @@ def test_critic_trains_toward_raw_returns(monkeypatch):
 
     monkeypatch.setattr(torch.nn.MSELoss, "forward", spy)
     # one-step episodes paying 100, so every return is exactly 100 whatever V says
-    PPO(FakeEnv(ep_len=1, reward=100.0), timesteps_per_batch=8).learn(8)
+    PPO(FakeEnv(ep_len=1, reward=100.0), timesteps_per_batch=8).learn(8, "run")
     assert targets and targets == pytest.approx([100.0] * len(targets), abs=1e-3)
 
 
 def test_checkpoints_when_a_batch_passes_the_interval():
     agent = PPO(FakeEnv(), timesteps_per_batch=8, checkpoint_every=10)
-    agent.learn(40)
-    steps = sorted(int(p.stem.split("_")[-1]) for p in Path("ckpts").glob("*.pth"))
+    agent.learn(40, "run")
+    steps = sorted(int(p.stem.split("_")[-1]) for p in Path("run").glob("ckpt_*.pth"))
     assert steps == [16, 24, 32, 40]
 
 
@@ -96,23 +95,18 @@ def test_everything_lives_on_one_device():
 
 def test_save_load_round_trip():
     agent = PPO(FakeEnv(), timesteps_per_batch=4)
-    agent.learn(4)
+    agent.learn(4, "run")
     agent.save("a.pth")
     other = PPO(FakeEnv(), timesteps_per_batch=4)
     other.load("a.pth")
     for p, q in zip(agent.actor.parameters(), other.actor.parameters()):
         assert torch.equal(p, q)
-    other.learn(4)
+    other.learn(4, "run")
 
 
 def test_unknown_hyperparameter_raises():
     with pytest.raises(TypeError, match="n_epochs"):
         PPO(FakeEnv(), n_epochs=4)
-
-
-def test_saved_hyperparameters_are_all_known():
-    config = json.loads((Path(__file__).parents[1] / "best_hyperparameters.json").read_text())
-    assert PPO(FakeEnv(), **config).lr == config["lr"]
 
 
 def count_minibatches(agent, steps):
@@ -124,7 +118,7 @@ def count_minibatches(agent, steps):
         return evaluate(obs, acts)
 
     agent.evaluate = spy
-    agent.learn(steps)
+    agent.learn(steps, "run")
     return sizes
 
 
@@ -141,5 +135,5 @@ def test_minibatches_are_even():
 
 def test_learn_calls_back_every_iteration():
     seen = []
-    PPO(FakeEnv(), timesteps_per_batch=8).learn(24, callback=lambda a: seen.append(int(a.logger['timesteps'])))
+    PPO(FakeEnv(), timesteps_per_batch=8).learn(24, "run", callback=lambda a: seen.append(int(a.logger['timesteps'])))
     assert seen == [8, 16, 24]

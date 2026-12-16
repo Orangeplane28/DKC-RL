@@ -8,6 +8,7 @@ from ray import tune
 from ray.tune import Tuner, TuneConfig
 from ray.tune.search.optuna import OptunaSearch
 from ray.tune.schedulers import ASHAScheduler
+from experiment import load_config, seed_all
 from makeenviornment import make_dkc_env
 from myPPO import PPO
 import json
@@ -16,8 +17,10 @@ TRIAL_STEPS = 100000
 
 def train_tune(config):
     """Training function for Ray Tune"""
-    env = make_dkc_env()
-    agent = PPO(env, **config)
+    cfg = load_config()
+    env = make_dkc_env(**cfg["env"], **cfg["reward"])
+    seed_all(cfg["seed"], env)
+    agent = PPO(env, **{**cfg["ppo"], **config})
     
     def report(agent):
         # Calculate metrics from logger
@@ -32,7 +35,7 @@ def train_tune(config):
         })
 
     #one learn() call, so the LR schedule spans the whole trial
-    agent.learn(totalTimesteps=TRIAL_STEPS, callback=report)
+    agent.learn(TRIAL_STEPS, run_dir=".", callback=report)
     env.close()
 
 def theTuning():
@@ -40,6 +43,7 @@ def theTuning():
     ray.init(ignore_reinit_error=True, num_gpus=0)
     os.environ["CUDA_VISIBLE_DEVICES"] = ""  #Hide GPUs from Ray
     
+    rollout_steps = load_config()["ppo"]["timesteps_per_batch"]
     #Hyperparameter search space
     config = {
         "lr": tune.loguniform(1e-5, 1e-3),
@@ -48,7 +52,7 @@ def theTuning():
         "lam": tune.uniform(0.9, 0.99),
         "ent_coef": tune.loguniform(0.001, 0.1),
         "n_updates_per_iteration": tune.choice([4, 8, 10]),
-        "num_minibatches": tune.choice([2048 // batch_size for batch_size in (512, 1024, 2048)])  #2048 = timesteps_per_batch
+        "num_minibatches": tune.choice([rollout_steps // batch_size for batch_size in (512, 1024, 2048)])
     }
     
     #smart tune

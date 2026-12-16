@@ -27,3 +27,4 @@ x_validation/
 roms/
 *.bk2
 start_frame.png
+runs/

@@ -1,64 +1,30 @@
 #!/usr/bin/env python3
+"""
+Train custom PPO with the settings in config.json. Any value can be overridden:
+  python THETRAINING.py name=baseline seed=1 reward.section_reward=0
+Watch with:  tensorboard --logdir runs
+"""
+import sys
 
-import json
-import os
-from datetime import datetime
+from experiment import load_config, make_run_dir, seed_all
 from makeenviornment import make_dkc_env
 from myPPO import PPO
-import traceback #traceback is useful for e.message
 
-def train_custom_ppo():
-    print("="*100)
-    print("  CUSTOM PPO")
-    print("="*100)
 
-    #best hyperparameters according to Ray Tune
-    with open('best_hyperparameters.json', 'r') as f:
-       best_config = json.load(f)
-
-    #DKC environment and agent
-    env = make_dkc_env()
-    agent = PPO(env, **best_config)
-    print(f"  Device: {agent.device}")
-
-    #will compare later
-    os.makedirs("comparison_models", exist_ok=True)
-    
-    #Train the GOAT
-    print("\n" + "="*100)
-    print("  STARTING CUSTOM PPO TRAINING")
-    print("  - Level: Only First Level")
-    print("  - Timesteps: 10,000,000")
-    print("  - Checkpoints: Every 500k steps -> ckpts/")
-    print("="*100 + "\n")
-    
+def train_custom_ppo(cfg):
+    env = make_dkc_env(**cfg["env"], **cfg["reward"])
+    seed_all(cfg["seed"], env)
+    agent = PPO(env, **cfg["ppo"])
+    run_dir = make_run_dir(cfg)
+    print(f"{run_dir} on {agent.device}")
     try:
-        agent.learn(totalTimesteps=10000000)
-
-        # Save final model
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        final_path = f"comparison_models/custom_ppo_level1_{timestamp}.pth"
-        agent.save(final_path)
-        agent.save("comparison_models/custom_ppo_final.pth")
-        
-        print("\n" + "="*100)
-        print("  CUSTOM PPO TRAINING COMPLETE")
-        print("="*100)
-        print(f"Model saved:")
-        print(f"  - {final_path}")
-        print(f"  - comparison_models/custom_ppo_final.pth")
-        print("="*70)
-        
+        agent.learn(cfg["total_steps"], run_dir)
+        agent.save(run_dir / "final.pth")
     except KeyboardInterrupt:
-        agent.save("comparison_models/custom_ppo_level1_interrupted.pth")
-        
-    except Exception as e:
-        print(f"Error during training: {e}")
-        traceback.print_exc() #useful traceback
-
+        agent.save(run_dir / "interrupted.pth")
     finally:
         env.close()
-        print("ALL IS DONE")
+
 
 if __name__ == "__main__":
-    train_custom_ppo()
+    train_custom_ppo(load_config(sys.argv[1:]))
