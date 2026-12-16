@@ -38,8 +38,8 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 → `PreprocessFrame` (gray 84×84×1) → `FrameStackObservation(4)` → `TimeLimit(3000)` → `TheRewards`.
 - No frame skip: one step = one emulator frame (1/60 s).
 - `myPPO.py`: separate actor/critic Nature-CNNs (`cnn.py`), GAE, clipped surrogate, entropy bonus, MSE value loss, grad clip 0.5, linear LR anneal, KL early stop.
-- Entry points: `THETRAINING.py` (custom PPO, 10M), `diagnostic_run.py` (custom PPO, 200k), `SB3Training.py` (SB3 baseline), `hyperparameter_tuning.py` (Ray Tune + Optuna).
-- Eval/analysis: `eval_diag.py` (trained vs random: reward, length, deaths, action mix; no furthest x until Phase 4), `compare.py` (custom vs SB3), `validate.py` (RAM checks), `save.py`/`replay_saved.py` (recordings).
+- Entry points: `THETRAINING.py` (custom PPO, 10M), `diagnostic_run.py` (custom PPO, 200k), `SB3Training.py` (SB3 with the same config and overrides), `hyperparameter_tuning.py` (Ray Tune + Optuna, writes `config_tuned.json` in `config.json` layout).
+- Eval/analysis: `evaluate.py` (the eval protocol: random vs stochastic vs deterministic, any number of `.pth`/`.zip`), `compare.py` (`evaluate.py` on the newest SB3 run and the custom run with the same config and seed), `eval_diag.py` (superseded by `evaluate.py`), `validate.py` (RAM checks), `save.py`/`replay_saved.py` (recordings).
 - Setup on a fresh machine: `pip install -r requirements.txt`, then once `python -m retro.import roms/`. Dev extras (tests, tuning, recording): `requirementstest.txt`.
 
 ## Reward (`TheRewards.py`)
@@ -55,6 +55,7 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - `$7E:0B1B` 16-bit little-endian: DK level x. Clean within an episode; zeroed while the level reloads after a death (episodes end before that).
 - `$7E:00A4` 8-bit: coarse scroll/tile counter, ~64 px per step. Fallback progress signal.
 - `$7E:00C5`: follower Kong x (~15 px behind). `$01F2`: facing flag. `$28xx`/`$40xx` mirror `$00xx`/`$18xx`.
+- Level exit: x drops from 4,430-4,900 to ~0-104 in one step without a life lost (map screen, Ropey Rampage unlocked). Found with a save-state search, used by `evaluate.py` for completions. x can also jump ~140 px forward inside the level (seen at 2163).
 - Read via `self.env.unwrapped.get_ram()`; combine as `low + 256 * high`.
 
 ## State as of 2026-12-16
@@ -67,10 +68,22 @@ Done (locally; GitHub's last commit is 2026-09-20 and has none of this):
 - Phase 2: all listed PPO/tuner bugs fixed, tests in `tests/` (run `pytest`). Every checkpoint so far predates these fixes. Critic loss is now on the reward scale (hundreds), not comparable with old logs.
 - Phase 3: `config.json` holds every setting; `THETRAINING.py`, `diagnostic_run.py` and the tuner read it, with command-line overrides (`name=baseline_s1 seed=1 reward.section_reward=0`). numpy, torch and env are seeded. Runs write config, commit, TensorBoard logs and checkpoints to `runs/<name>_<timestamp>/` (put the seed in the name). Logged: explained variance, clip fraction, furthest x (max and mean) and each reward component. Checked with two iterations on the real emulator.
 
-Open question:
-- Does training make progress worse than random? In the Phase 3 smoke test the nearly untrained policy averaged furthest x ~1,150 and ~1,275 in its two iterations (2 episodes each, best 1,291), while the old 200k agent died at ~450. Either the policy locked onto one bad behaviour, or the comparison is unfair: stochastic episodes vs one deterministic episode, one seed, few episodes, and the old agent predates the Phase 2 fixes. `evaluate.py` (Phase 4) has to settle it by measuring all policies identically.
+- Phase 4: `evaluate.py`, `compare.py` and SB3 share config, reward and protocol: 31 episodes per policy, episode i starts with i no-ops, so the deterministic policy is measured on every 0-30 start. JSON (and `--video` mp4) goes next to the checkpoint.
+
+Does training make progress worse than random? Old 200k checkpoint, furthest x over 31 episodes each (one training seed, pre-Phase 2 code):
+
+| policy | mean | median | std | max | deaths |
+|---|---|---|---|---|---|
+| random | 1181 | 1160 | 429 | 2605 | 27 |
+| stochastic | 1127 | 1245 | 336 | 1566 | 31 |
+| deterministic | 514 | 450 | 245 | 1449 | 29 |
+
+- Sampled, it is no better than random. Its argmax policy is much worse: it ends at exactly x = 450 from 29 of 31 starts. So the old "450 vs ~1,200" gap was mostly deterministic vs stochastic.
+- The bar for any trained agent is the random row, not x = 54.
+- Still open: the same table for the two 200k learning-rate runs (`lr3e-5_s0`, `lr2.5e-4_s0`).
 
 Open problems:
+- Training episodes don't end when the level is completed: DK stays on the map until TimeLimit and can enter another level. Only matters once an agent finishes; fix before long runs.
 - The GitHub repo was public with `roms/DonkeyKongCountry.sfc` in history (owner is making it private). Purge history only on my explicit request, before any public release.
 
 ## Plan
