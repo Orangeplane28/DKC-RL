@@ -39,7 +39,7 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - No frame skip: one step = one emulator frame (1/60 s).
 - `myPPO.py`: separate actor/critic Nature-CNNs (`cnn.py`), GAE, clipped surrogate, entropy bonus, MSE value loss, grad clip 0.5, linear LR anneal, KL early stop.
 - Entry points: `THETRAINING.py` (custom PPO, 10M), `diagnostic_run.py` (custom PPO, 200k), `SB3Training.py` (SB3 with the same config and overrides), `hyperparameter_tuning.py` (Ray Tune + Optuna, writes `config_tuned.json` in `config.json` layout).
-- Eval/analysis: `evaluate.py` (the eval protocol: random vs stochastic vs deterministic, any number of `.pth`/`.zip`), `compare.py` (`evaluate.py` on the newest SB3 run and the custom run with the same config and seed), `validate.py` (RAM checks), `save.py`/`replay_saved.py` (recordings).
+- Eval/analysis: `evaluate.py` (the eval protocol: random vs stochastic vs deterministic, any number of `.pth`/`.zip`), `compare.py` (`evaluate.py` on the newest SB3 run and the custom run with the same config and seed), `phase5.py` (baseline vs section reward: six 1M runs, evaluation, table and plot in `results/`; restartable), `validate.py` (RAM checks), `save.py`/`replay_saved.py` (recordings).
 - Setup on a fresh machine: `pip install -r requirements.txt`, then once `python -m retro.import roms/`. Dev extras (tests, tuning, recording): `requirementstest.txt`.
 
 ## Reward (`TheRewards.py`)
@@ -57,6 +57,7 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - `$7E:00A4` 8-bit: coarse scroll/tile counter, ~64 px per step. Fallback progress signal.
 - `$7E:00C5`: follower Kong x (~15 px behind). `$01F2`: facing flag. `$28xx`/`$40xx` mirror `$00xx`/`$18xx`.
 - Level exit: x drops from 4,430-4,900 to ~0-104 in one step without a life lost (map screen, Ropey Rampage unlocked). Found with a save-state search, used by `TheRewards` to detect completion. x can also jump ~140 px forward inside the level (seen at 2163).
+- Side rooms have their own x range: Kong's Banana Hoard (walk LEFT from the start) reads ~45,300, and a training run saw ~27,900 (room not identified). `TheRewards` holds the last level x while x > 5000; before that fix, leaving such a room counted as completing the level.
 - Read via `self.env.unwrapped.get_ram()`; combine as `low + 256 * high`.
 
 ## State as of 2026-12-16
@@ -81,7 +82,21 @@ Does training make progress worse than random? Old 200k checkpoint, furthest x o
 
 - Sampled, it is no better than random. Its argmax policy is much worse: it ends at exactly x = 450 from 29 of 31 starts. So the old "450 vs ~1,200" gap was mostly deterministic vs stochastic.
 - The bar for any trained agent is the random row, not x = 54.
-- Still open: the same table for the two 200k learning-rate runs (`lr3e-5_s0`, `lr2.5e-4_s0`).
+
+Learning-rate check, post-Phase 2 code, 200k steps, one seed each, same protocol:
+
+| run | policy | mean | median | std | max | deaths |
+|---|---|---|---|---|---|---|
+| `lr2.5e-4_s0` | stochastic | 1340 | 1305 | 803 | 3266 | 31 |
+| `lr2.5e-4_s0` | deterministic | 946 | 861 | 260 | 1740 | 31 |
+| `lr3e-5_s0` | stochastic | 1282 | 1281 | 531 | 3130 | 31 |
+| `lr3e-5_s0` | deterministic | 891 | 891 | 0 | 891 | 31 |
+
+- Tied on furthest x: both stochastic means are within noise of random (1181) at 200k steps.
+- Both deterministic policies die at x = 860-890: 3e-5 at 891 from every start, 2.5e-4 at 861 from 28 of 31 (the other three reach 1739-1740).
+- Explained variance rises above 0 for both, to about 0.6-0.7 by the end, so the critic learns.
+- `ppo.lr` is now 2.5e-4, the standard value.
+- These runs predate the side-room fix. Their eval episodes never entered one (max x 3266), but 2 of the 76 training iterations of `lr2.5e-4_s0` did.
 
 Open problems:
 - The GitHub repo was public with `roms/DonkeyKongCountry.sfc` in history (owner is making it private). Purge history only on my explicit request, before any public release.
