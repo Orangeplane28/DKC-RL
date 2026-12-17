@@ -91,6 +91,7 @@ def test_everything_lives_on_one_device():
     agent = PPO(FakeEnv(), timesteps_per_batch=4)
     batch_obs, batch_acts, batch_log_probs = agent.rollout()[:3]
     assert batch_obs.shape == (4, 4, 84, 84)
+    assert batch_obs.dtype == torch.uint8
     tensors = [batch_obs, batch_acts, batch_log_probs, *agent.actor.parameters(), *agent.critic.parameters()]
     assert {t.device.type for t in tensors} == {"cuda" if torch.cuda.is_available() else "cpu"}
 

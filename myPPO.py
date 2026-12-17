@@ -163,7 +163,7 @@ class PPO:
             batch_best_x.append(info["best_x"])
 
         # data as tensors
-        batch_obs = self._process_observation(np.array(batch_obs))
+        batch_obs = torch.as_tensor(np.array(batch_obs).squeeze(-1), device=self.device)  #uint8, a float batch is 4x bigger
         batch_acts = torch.tensor(batch_acts, device=self.device)
         batch_log_probs = torch.cat(batch_log_probs)
 
@@ -241,7 +241,7 @@ class PPO:
 
                 #optimize PPO using minibatches, even split so no 1-sample leftover can trip the KL stop
                 for idx in np.array_split(inds, self.num_minibatches):
-                    mini_obs = batch_obs[idx]
+                    mini_obs = batch_obs[idx].float() / 255.0
                     mini_acts = batch_acts[idx]
                     mini_log_prob = batch_log_probs[idx]
                     mini_advantage = Ak[idx]
@@ -297,6 +297,7 @@ class PPO:
 
                 if approx_kl > self.target_kl:
                     break
+            torch.cuda.empty_cache()  #batch sizes vary, so cached blocks pile up to several GB
             self.writer.add_scalar('Loss/explained_variance', explained_var.item(), timesN)
             self.writer.add_scalar('Loss/clip_fraction', np.mean(clip_fracs), timesN)
             #progress
