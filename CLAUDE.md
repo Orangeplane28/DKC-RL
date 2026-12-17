@@ -57,7 +57,8 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - `$7E:00A4` 8-bit: coarse scroll/tile counter, ~64 px per step. Fallback progress signal.
 - `$7E:00C5`: follower Kong x (~15 px behind). `$01F2`: facing flag. `$28xx`/`$40xx` mirror `$00xx`/`$18xx`.
 - Level exit: x drops from 4,430-4,900 to ~0-104 in one step without a life lost (map screen, Ropey Rampage unlocked). Found with a save-state search, used by `TheRewards` to detect completion. x can also jump ~140 px forward inside the level (seen at 2163).
-- Side rooms have their own x range: Kong's Banana Hoard (walk LEFT from the start) reads ~45,300, and a training run saw ~27,900 (room not identified). `TheRewards` holds the last level x while x > 5000; before that fix, leaving such a room counted as completing the level.
+- Side rooms have their own x range: Kong's Banana Hoard (walk LEFT from the start) reads ~45,300, and a training run saw ~27,900 (room not identified). `TheRewards` holds the last level x while x > 10000; before that fix, leaving such a room counted as completing the level.
+- Known limitation: the 10,000 threshold only covers the rooms seen so far (27,900 and up). A bonus room reading below 10,000 wouldn't be caught: its x would count as level progress, and leaving it could count as completing the level (any drop of more than 4,000).
 - Read via `self.env.unwrapped.get_ram()`; combine as `low + 256 * high`.
 
 ## State as of 2026-12-16
