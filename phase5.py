@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Baseline vs section reward, 3 seeds each, then evaluation, table and plot:
-  python phase5.py [--steps 1000000] [--episodes 31] [--out .]
-Finished runs are skipped, so after a crash just start it again. Writes to <out>/runs and <out>/results.
+  python phase5.py [--steps 1000000] [--episodes 31] [--out .] [--prefix phase5]
+Finished runs are skipped, so after a crash just start it again. Writes to <out>/runs and <out>/results/<prefix>_*.
 """
 import argparse
 import json
@@ -111,6 +111,7 @@ if __name__ == "__main__":
     parser.add_argument("--steps", type=int, default=1000000)
     parser.add_argument("--episodes", type=int, default=31)
     parser.add_argument("--out", type=Path, default=REPO)
+    parser.add_argument("--prefix", default="phase5")
     args = parser.parse_args()
     out = args.out.resolve()
 
@@ -119,7 +120,7 @@ if __name__ == "__main__":
     evals, summary = summarize(ckpts)
     results = out / "results"
     results.mkdir(exist_ok=True)
-    (results / "phase5_summary.json").write_text(json.dumps(summary, indent=2))
-    (results / "phase5_table.md").write_text(table(summary))
-    plot(evals, summary, results / "phase5_furthest_x.png")
+    (results / f"{args.prefix}_summary.json").write_text(json.dumps(summary, indent=2))
+    (results / f"{args.prefix}_table.md").write_text(table(summary))
+    plot(evals, summary, results / f"{args.prefix}_furthest_x.png")
     print(table(summary))

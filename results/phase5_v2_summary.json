@@ -1,0 +1,170 @@
+{
+  "checkpoints": {
+    "base_s0": "/home/caiot/projects_cs/DKC-RL/runs/base_s0_20261217_065827/final.pth",
+    "sect_s0": "/home/caiot/projects_cs/DKC-RL/runs/sect_s0_20261217_104651/final.pth",
+    "base_s1": "/home/caiot/projects_cs/DKC-RL/runs/base_s1_20261217_115540/final.pth",
+    "sect_s1": "/home/caiot/projects_cs/DKC-RL/runs/sect_s1_20261217_130624/final.pth",
+    "base_s2": "/home/caiot/projects_cs/DKC-RL/runs/base_s2_20261217_141556/final.pth",
+    "sect_s2": "/home/caiot/projects_cs/DKC-RL/runs/sect_s2_20261217_152451/final.pth"
+  },
+  "commits": {
+    "base_s0": "850ffe6cff5260ecc4f0f66c346b8876d1212d27",
+    "sect_s0": "0602c50783c0250020a1bbf1143344e86481df5b",
+    "base_s1": "0602c50783c0250020a1bbf1143344e86481df5b",
+    "sect_s1": "0602c50783c0250020a1bbf1143344e86481df5b",
+    "base_s2": "0602c50783c0250020a1bbf1143344e86481df5b",
+    "sect_s2": "0602c50783c0250020a1bbf1143344e86481df5b"
+  },
+  "random": {
+    "mean": 1440.3870967741937,
+    "median": 1420.0,
+    "std": 518.9302692555482,
+    "deaths": 27,
+    "completions": 0,
+    "episodes": 31
+  },
+  "stochastic": {
+    "runs": {
+      "base_s0": {
+        "mean": 2171.3225806451615,
+        "median": 1741.0,
+        "std": 1281.2772454908793,
+        "deaths": 27,
+        "completions": 0,
+        "episodes": 31
+      },
+      "sect_s0": {
+        "mean": 3274.3225806451615,
+        "median": 3552.0,
+        "std": 1393.0482562814627,
+        "deaths": 25,
+        "completions": 4,
+        "episodes": 31
+      },
+      "base_s1": {
+        "mean": 1681.1935483870968,
+        "median": 1793.0,
+        "std": 628.2753875005943,
+        "deaths": 22,
+        "completions": 0,
+        "episodes": 31
+      },
+      "sect_s1": {
+        "mean": 2246.8387096774195,
+        "median": 1871.0,
+        "std": 1158.3668174040774,
+        "deaths": 29,
+        "completions": 1,
+        "episodes": 31
+      },
+      "base_s2": {
+        "mean": 141.0,
+        "median": 141.0,
+        "std": 0.0,
+        "deaths": 0,
+        "completions": 0,
+        "episodes": 31
+      },
+      "sect_s2": {
+        "mean": 2990.548387096774,
+        "median": 3552.0,
+        "std": 1401.692130356681,
+        "deaths": 29,
+        "completions": 1,
+        "episodes": 31
+      }
+    },
+    "conditions": {
+      "base": {
+        "mean": 1331.1720430107528,
+        "median": 1251.0,
+        "std": 1194.6099523037374,
+        "deaths": 49,
+        "completions": 0,
+        "episodes": 93,
+        "seed_std": 1059.452092375511
+      },
+      "sect": {
+        "mean": 2837.2365591397847,
+        "median": 2721.0,
+        "std": 1391.67240921756,
+        "deaths": 83,
+        "completions": 6,
+        "episodes": 93,
+        "seed_std": 530.6214881799915
+      }
+    }
+  },
+  "deterministic": {
+    "runs": {
+      "base_s0": {
+        "mean": 363.03225806451616,
+        "median": 275.0,
+        "std": 308.1262292518533,
+        "deaths": 3,
+        "completions": 0,
+        "episodes": 31
+      },
+      "sect_s0": {
+        "mean": 876.1290322580645,
+        "median": 876.0,
+        "std": 0.4205937035614612,
+        "deaths": 31,
+        "completions": 0,
+        "episodes": 31
+      },
+      "base_s1": {
+        "mean": 890.741935483871,
+        "median": 927.0,
+        "std": 139.83261139361278,
+        "deaths": 0,
+        "completions": 0,
+        "episodes": 31
+      },
+      "sect_s1": {
+        "mean": 3628.967741935484,
+        "median": 3714.0,
+        "std": 314.9009556394567,
+        "deaths": 29,
+        "completions": 0,
+        "episodes": 31
+      },
+      "base_s2": {
+        "mean": 141.0,
+        "median": 141.0,
+        "std": 0.0,
+        "deaths": 0,
+        "completions": 0,
+        "episodes": 31
+      },
+      "sect_s2": {
+        "mean": 3717.0,
+        "median": 3717.0,
+        "std": 0.0,
+        "deaths": 0,
+        "completions": 0,
+        "episodes": 31
+      }
+    },
+    "conditions": {
+      "base": {
+        "mean": 464.9247311827957,
+        "median": 275.0,
+        "std": 370.1911809641572,
+        "deaths": 3,
+        "completions": 0,
+        "episodes": 93,
+        "seed_std": 385.1166050878548
+      },
+      "sect": {
+        "mean": 2740.6989247311826,
+        "median": 3714.0,
+        "std": 1331.411400715734,
+        "deaths": 60,
+        "completions": 0,
+        "episodes": 93,
+        "seed_std": 1615.3646902643677
+      }
+    }
+  }
+}
