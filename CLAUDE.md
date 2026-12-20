@@ -50,7 +50,7 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - completing the level ends the episode as a true terminal (`info["completed"]`), no bonus
 - Native retro reward is not added (it was double-counted before).
 - Known flaw: when not progressing, per-step penalties (~−0.1) make dying before ~1,500 steps cheaper than surviving. Not yet fixed.
-- Known gap: the first hit only loses the partner Kong, which `lives` doesn't register, so it's free.
+- Known gap: the first hit only loses the partner Kong, which `lives` doesn't register, so it's free. Worse, DK's x then freezes, so Diddy's progress pays nothing and a completion by Diddy isn't detected (see Phase 5).
 
 ## RAM addresses (found with ram_search_x.py, checked with validate.py)
 - `$7E:0B1B` 16-bit little-endian: DK level x. Clean within an episode; zeroed while the level reloads after a death (episodes end before that).
@@ -59,9 +59,10 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - Level exit: x drops from 4,430-4,900 to ~0-104 in one step without a life lost (map screen, Ropey Rampage unlocked). Found with a save-state search, used by `TheRewards` to detect completion. x can also jump ~140 px forward inside the level (seen at 2163).
 - Side rooms have their own x range: Kong's Banana Hoard (walk LEFT from the start) reads ~45,300, and a training run saw ~27,900 (room not identified). `TheRewards` holds the last level x while x > 10000; before that fix, leaving such a room counted as completing the level.
 - Known limitation: the 10,000 threshold only covers the rooms seen so far (27,900 and up). A bonus room reading below 10,000 wouldn't be caught: its x would count as level progress, and leaving it could count as completing the level (any drop of more than 4,000).
+- `$0B1B` is DK's x only. Once DK is hit and Diddy carries on alone, it freezes, and so do `$00C5` and (in the case checked) `$00A4`. So the section reward, furthest x and completion detection all stop tracking progress while Diddy is alone (seen in Phase 5 eval replays, details there).
 - Read via `self.env.unwrapped.get_ram()`; combine as `low + 256 * high`.
 
-## State as of 2026-12-16
+## State as of 2026-12-19
 Done (locally; GitHub's last commit is 2026-09-20 and has none of this):
 - Reward double count removed; `get_action(deterministic=...)`; `compare.py` evaluates both agents deterministically.
 - GAE: `ep_dones` appended after the step; truncated episodes bootstrap with V(final obs); mid-episode mask uses `ep_dones[t]` (was `t+1`). Hand-checked.
@@ -99,7 +100,35 @@ Learning-rate check, post-Phase 2 code, 200k steps, one seed each, same protocol
 - `ppo.lr` is now 2.5e-4, the standard value.
 - These runs predate the side-room fix. Their eval episodes never entered one (max x 3266), but 2 of the 76 training iterations of `lr2.5e-4_s0` did.
 
+- Phase 5 (`phase5.py`, commit 0602c50): baseline (`section_reward=0`) vs section reward, seeds 0-2, 1M env steps each, everything else as in `config.json`. Eval: 31 episodes per policy (`evaluate.py` protocol). Table `results/phase5_table.md`, plot `results/phase5_furthest_x.png`, videos `runs/<run>/final.mp4`. "Deaths" counts lives lost only; losing DK to Diddy isn't one.
+
+| run | policy | mean x | median | std | deaths | hit 3000-step limit | top actions |
+|---|---|---|---|---|---|---|---|
+| random | | 1181 | 1160 | 429 | 27 | 4 | uniform |
+| base_s0 | stochastic | 2015 | 1511 | 1107 | 27 | 4 | RIGHT 32%, RIGHT+Y 22% |
+| base_s1 | stochastic | 1521 | 1265 | 703 | 22 | 10 | B 32% |
+| base_s2 | stochastic | 156 | 156 | 0 | 0 | 31 | B 100% |
+| sect_s0 | stochastic | 2602 | 2549 | 1178 | 27 | 4 | RIGHT+Y 60% |
+| sect_s1 | stochastic | 2278 | 2032 | 1038 | 29 | 2 | RIGHT+Y 47% |
+| sect_s2 | stochastic | 2625 | 3044 | 1177 | 28 | 3 | RIGHT+Y 43% |
+| base_s0 | deterministic | 378 | 290 | 308 | 3 | 28 | noop 95% |
+| base_s1 | deterministic | 903 | 939 | 140 | 0 | 31 | noop 62% |
+| base_s2 | deterministic | 156 | 156 | 0 | 0 | 31 | B 100% |
+| sect_s0 | deterministic | 891 | 891 | 0 | 31 | 0 | RIGHT+Y 70% |
+| sect_s1 | deterministic | 3756 | 3887 | 407 | 29 | 2 | RIGHT+Y 47% |
+| sect_s2 | deterministic | 3943 | 3943 | 0 | 0 | 31 | RIGHT+Y 65% |
+
+Pooled over seeds (93 episodes): stochastic baseline 1231 ± 963 (std of seed means) vs section 2502 ± 194; deterministic 479 ± 384 vs 2863 ± 1711. No completions recorded (but see below).
+- Section reward beats baseline on every seed, stochastic and deterministic, and all three section seeds beat random when sampled. Baseline beats random on s0 and s1 (stochastic) only.
+- The baseline's 0-death rows are timeouts, not skill: its deterministic policies stand still (noop 62-95%) until the 3000-step limit, so the early-death break-even doesn't drive them here.
+- base_s2 collapsed to a single action: B on every step, stochastic too (entropy gone). x 54→156 is the automatic walk-in at level start (it happens whatever the action); DK then stands there for 3000 steps (return −279), never dies.
+- sect_s2 deterministic (3943, 0 deaths, all 31 hit the limit): it runs right with both Kongs, stalls at 3551-3563 for ~250 steps, then DK is hit at x 3943 between steps 1700 and 1800. Diddy carries on alone, `$0B1B`, `$00C5` and `$00A4` freeze (3943 / 3714 / 46), and Diddy idles on screen until the time limit. That makes this row a lower bound on progress, and the "0 deaths" means it lost DK, not that it played cleanly.
+- sect_s0 stochastic, two episodes at x 5892 (no-op starts 18 and 29, replayed exactly): not a side room. DK is hit at x 3948 / 3038, `$0B1B` freezes for ~500-1000 steps while Diddy plays on, then x drops to 104 on the map screen ("Jungle Hijinxs", lives still 5). Diddy finished the level. The drop (3038/3948 → 104) is under 4000, so `TheRewards` didn't count it as completed. Then the agent walked into the next level on the map (dark, rainy, almost certainly Ropey Rampage), where x reads 0 → 5892, and that became furthest x. So sect_s0 stochastic really has **2 completions**, and its 5892s are not valid x values.
+- Implications (confirmed for the episodes replayed, extent elsewhere unknown): furthest x is a lower bound in any episode where DK is lost; completions by Diddy alone go unrecorded; after a missed completion the episode carries on into the next level. The section reward also pays nothing for Diddy's progress, which may be why both stalls happen right after DK is lost (hypothesis).
+- Eval JSON returns use the current `config.json` reward (section 6) for baseline checkpoints too; only x, length, deaths and completions are comparable.
+
 Open problems:
+- Track the active Kong's x (find a RAM byte for Diddy's x, or one for which Kong is active) and detect completion from the map/level state, not from a drop in DK's x. Then re-evaluate the Phase 5 checkpoints; until then, Phase 5 x values are lower bounds and completions are undercounted.
 - The GitHub repo was public with `roms/DonkeyKongCountry.sfc` in history (owner is making it private). Purge history only on my explicit request, before any public release.
 
 ## Plan
