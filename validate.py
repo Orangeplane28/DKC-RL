@@ -4,14 +4,15 @@ Validate x-position candidates over long routes before using any of them in a re
 
 Routes:
   scripted  - hold RIGHT+Y (run), tap B (jump) periodically; up to MAX_FRAMES
-  agent     - your trained checkpoint, deterministic (only if a .pth path is given)
+  agent     - your trained checkpoint, deterministic (for each .pth path given)
+  <route>   - a recorded list of discrete actions (for each .npy path given, e.g. routes/*.npy)
 
 For each candidate it reports range, biggest single-frame jump, and how many frames
 jumped more than JUMP_LIMIT px (wrap / reset / teleport). It also writes a CSV trace and
 screenshots every SHOT_EVERY frames with the values printed on them, so you can check
 by eye that the numbers grow as DK visibly advances.
 
-Usage:  python3 validate.py [comparison_models/custom_ppo_diag_20260930_100605.pth]
+Usage:  python3 validate.py [runs/<run>/final.pth] [routes/<route>.npy ...]
 """
 import csv
 import os
@@ -21,16 +22,18 @@ import cv2
 import numpy as np
 import retro
 
+from ActionDWrapper import ActionDWrapper
+
 GAME = "DonkeyKongCountry-Snes-v0"
 STATE = "1Player.CongoJungle.JungleHijinks.Level1"
 CANDIDATES = {            # name: (address, bits)
-    "0B1B": (0x0B1B, 16),  # best candidate: lead Kong level-x
+    "0B1B": (0x0B1B, 16),  # DK's level-x; freezes once DK is lost
     "0FC3": (0x0FC3, 16),  # identical copy of 0B1B in the first search
-    "00C5": (0x00C5, 16),  # likely follower Kong (15 px behind)
+    "00C5": (0x00C5, 16),  # Diddy: follows DK ~14 px behind, leads once DK is lost
     "00A4": (0x00A4, 8),   # coarse tile counter (fallback)
     "0056": (0x0056, 16),  # camera / background layer?
 }
-MAX_FRAMES = 2500
+MAX_FRAMES = 3000
 SHOT_EVERY = 100
 JUMP_LIMIT = 16            # px per frame; DK's top speed is a few px/frame
 OUT = "x_validation"
@@ -129,10 +132,25 @@ def agent(ckpt):
     env.close()
 
 
+def replay(path):
+    env = ActionDWrapper(retro.make(game=GAME, state=STATE))
+    actions = np.load(path)
+
+    def reset():
+        return env.reset()[0]
+
+    def act(t):
+        obs, _, term, trunc, info = env.step(int(actions[t]))
+        return obs, info, term or trunc or t + 1 == len(actions)
+
+    run_route(os.path.basename(path)[:-4], act, reset, env.unwrapped.get_ram)
+    env.close()
+
+
 if __name__ == "__main__":
     scripted()
-    if len(sys.argv) > 1:
-        agent(sys.argv[1])
-    print(f"\nScreenshots + CSVs in {OUT}/. Check: does 0B1B rise as DK visibly advances? "
-          "Any jumps other than at deaths? Does 0B1B stay ahead of 00C5?")
+    for path in sys.argv[1:]:
+        agent(path) if path.endswith(".pth") else replay(path)
+    print(f"\nScreenshots + CSVs in {OUT}/. Check: does 00C5 rise as the lead Kong visibly advances, "
+          "also after DK is lost? Any jumps other than at deaths?")
 

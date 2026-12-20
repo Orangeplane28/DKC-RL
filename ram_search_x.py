@@ -10,13 +10,18 @@ horizontal position:
   - falling while holding LEFT
   - rising faster while running (RIGHT+Y) than walking
 
-Usage:  python3 ram_search_x.py
+Usage:  python3 ram_search_x.py [routes/<route>.npy N]
+        With a route, the script starts after its first N actions (e.g. once DK is lost).
 Output: ranked candidate table, ram_trace.npz (full trace for follow-up),
         ram_search_*.png screenshots at phase boundaries to confirm DK moved.
 """
+import sys
+
 import cv2
 import numpy as np
 import retro
+
+from ActionDWrapper import ActionDWrapper
 
 GAME = "DonkeyKongCountry-Snes-v0"
 STATE = "1Player.CongoJungle.JungleHijinks.Level1"
@@ -42,6 +47,10 @@ def action(held):
     return a
 
 env.reset()
+if len(sys.argv) > 2:
+    discrete = ActionDWrapper(env)
+    for a in np.load(sys.argv[1])[:int(sys.argv[2])]:
+        env.step(discrete.action(int(a)))
 rams, phase_of_frame, lives_seen = [], [], []
 for name, held, n in SCRIPT:
     for _ in range(n):
