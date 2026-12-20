@@ -16,14 +16,15 @@ class TheRewards(gym.RewardWrapper):
         self.prev_score = 0
         self.prev_lives = None
         self.steps_since_score = 0
-        self.x_addr = 0x0B1B
+        self.x_addr = 0x00C5 #Diddy, ~14 px behind DK; DK's $0B1B freezes once DK is lost, this keeps going
+        self.dk_x_addr = 0x0B1B
+        self.map_addr = 0x0B8E
         self.next_section = None
         self.x_best = None
         self.prev_x = 0
 
-    def _x(self):
-        ram = self.env.unwrapped.get_ram()
-        return int(ram[self.x_addr]) + 256 * int(ram[self.x_addr + 1])
+    def _x(self, ram, addr):
+        return int(ram[addr]) + 256 * int(ram[addr + 1])
 
     def reset(self, **kwargs): #kwargs = keyword argument for seed and options
         obs, info = self.env.reset(**kwargs)
@@ -64,8 +65,9 @@ class TheRewards(gym.RewardWrapper):
             parts["left"] = self.backwards_penalty
 
         #pays once per new section_px stretch; at most one per step guards against bad RAM reads
-        x = self._x()
-        if x > 10000: #bonus rooms have their own x range (27900+ seen), the level ends before 4900
+        ram = self.env.unwrapped.get_ram()
+        x = self._x(ram, self.x_addr)
+        if self._x(ram, self.dk_x_addr) > 10000: #side rooms: DK's x reads 27900+ there, Diddy's doesn't stand out
             x = self.prev_x
         if self.next_section is None:
             self.next_section = (x // self.section_px + 1) * self.section_px
@@ -76,8 +78,8 @@ class TheRewards(gym.RewardWrapper):
         self.x_best = max(self.x_best, x)
         info["x"], info["best_x"] = x, self.x_best
 
-        #leaving the level (x >= 4400) for the map resets x
-        info["completed"] = not terminated and self.prev_x - x > 4000
+        #the map also follows a lost life, ~270 frames later, but the episode has ended by then
+        info["completed"] = not terminated and bool(ram[self.map_addr])
         terminated = terminated or info["completed"]
         self.prev_x = x
 

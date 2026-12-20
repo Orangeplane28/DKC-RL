@@ -33,14 +33,15 @@ def test_noops_come_before_the_policy():
 
 
 def test_leaving_the_level_completes_the_episode():
-    env = TheRewards(FakeRetro(xs=[54, 2163, 2303, 4450, 104, 9999]))
+    env = TheRewards(FakeRetro(xs=[54, 2163, 2303, 5290, 0, 0, 9999], maps=[0] * 5 + [1]))
     ep = run_episode(env, lambda obs: 1, noops=0)
     assert ep["completed"] and not ep["died"]
-    assert (ep["furthest_x"], ep["length"]) == (4450, 4)
+    assert (ep["furthest_x"], ep["length"]) == (5290, 5)
 
 
 def test_side_rooms_are_not_progress_or_completion():
-    env = TheRewards(FakeRetro(xs=[54, 52, 0, 45328, 45241, 0, 54, 81], lives=[5] * 8 + [4]))
+    env = TheRewards(FakeRetro(xs=[54, 52, 0, 176, 176, 0, 54, 81], dk_xs=[54, 52, 0, 45328, 45241, 0, 54, 81],
+                               lives=[5] * 8 + [4]))
     ep = run_episode(env, lambda obs: 1, noops=0)
     assert ep["died"] and not ep["completed"]
     assert (ep["furthest_x"], ep["length"]) == (81, 8)

@@ -15,8 +15,9 @@ class FakeRetro(gym.Env):
     action_space = spaces.MultiBinary(12)
     buttons = BUTTONS
 
-    def __init__(self, xs=(54,), lives=(5,), scores=(0,)):
-        self.xs, self.lives, self.scores = xs, lives, scores
+    def __init__(self, xs=(54,), lives=(5,), scores=(0,), dk_xs=None, maps=(0,)):
+        self.xs, self.lives, self.scores, self.maps = xs, lives, scores, maps
+        self.dk_xs = xs if dk_xs is None else dk_xs
 
     def _at(self, seq):
         return seq[min(self.t, len(seq) - 1)]
@@ -26,8 +27,10 @@ class FakeRetro(gym.Env):
 
     def get_ram(self):
         ram = np.zeros(0x20000, np.uint8)
-        x = self._at(self.xs)
-        ram[0x0B1B], ram[0x0B1C] = x % 256, x // 256
+        x, dk_x = self._at(self.xs), self._at(self.dk_xs)
+        ram[0x00C5], ram[0x00C6] = x % 256, x // 256
+        ram[0x0B1B], ram[0x0B1C] = dk_x % 256, dk_x // 256
+        ram[0x0B8E] = self._at(self.maps)
         return ram
 
     def reset(self, seed=None, options=None):
@@ -112,26 +115,53 @@ def test_reward_parts_sum_to_reward():
 
 
 def test_completing_the_level_terminates_without_bonus():
-    env = TheRewards(FakeRetro(xs=[54, 4450, 4460, 104]))
+    env = TheRewards(FakeRetro(xs=[54, 5280, 5290, 0, 0], maps=[0, 0, 0, 0, 1]))
     env.reset()
-    for _ in range(2):
+    for _ in range(3):
         _, _, terminated, _, info = env.step(1)
         assert not terminated and not info["completed"]
     _, reward, terminated, truncated, info = env.step(1)
     assert terminated and info["completed"] and not truncated
     assert reward == pytest.approx(-0.05)
+    assert info["best_x"] == 5290
 
     env.reset()
     assert not env.step(1)[2]
 
 
-def test_death_near_the_exit_is_not_a_completion():
-    env = TheRewards(FakeRetro(xs=[54, 4450, 0], lives=[5, 5, 4]))
+def test_x_drop_without_the_map_is_not_a_completion():
+    env = TheRewards(FakeRetro(xs=[54, 4450, 104, 0]))
+    env.reset()
+    assert not any(env.step(1)[4]["completed"] for _ in range(3))
+
+
+def test_death_on_the_map_step_is_not_a_completion():
+    env = TheRewards(FakeRetro(xs=[54, 4450, 0], lives=[5, 5, 4], maps=[0, 0, 1]))
     env.reset()
     env.step(1)
     _, reward, terminated, _, info = env.step(1)
     assert terminated and not info["completed"]
     assert reward == pytest.approx(-150.05)
+
+
+def test_progress_counts_after_dk_is_lost():
+    # DK's x freezes at 3038 after the hit; Diddy's keeps going and finishes the level
+    env = TheRewards(FakeRetro(xs=[2990, 3000, 3050, 3090, 0], dk_xs=[3000, 3038], maps=[0, 0, 0, 0, 1]))
+    env.reset()
+    rewards = [env.step(1)[1] for _ in range(3)]
+    assert rewards == pytest.approx([-0.05, 5.95, 5.95])
+    _, _, terminated, _, info = env.step(1)
+    assert terminated and info["completed"] and info["best_x"] == 3090
+
+
+def test_side_room_holds_x():
+    # Kong's Banana Hoard: DK's x reads ~45300 while Diddy's reads 176
+    env = TheRewards(FakeRetro(xs=[54, 100, 176, 176, 120], dk_xs=[54, 100, 45328, 45241, 130]))
+    env.reset()
+    infos = [env.step(1)[4] for _ in range(4)]
+    assert [i["x"] for i in infos] == [100, 100, 100, 120]
+    assert [i["reward_parts"]["section"] for i in infos] == [0, 0, 0, 6]
+    assert not any(i["completed"] for i in infos)
 
 
 def test_section_reward_is_configurable(monkeypatch):
