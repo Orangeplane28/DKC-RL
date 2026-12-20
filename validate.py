@@ -32,6 +32,7 @@ CANDIDATES = {            # name: (address, bits)
     "00C5": (0x00C5, 16),  # Diddy: follows DK ~14 px behind, leads once DK is lost
     "00A4": (0x00A4, 8),   # coarse tile counter (fallback)
     "0056": (0x0056, 16),  # camera / background layer?
+    "0B8E": (0x0B8E, 8),   # 1 on the map screen (after the exit or a lost life), else 0
 }
 MAX_FRAMES = 3000
 SHOT_EVERY = 100
@@ -84,6 +85,8 @@ def run_route(route, step_fn, reset_fn, get_ram):
         print(f"  {name:>5} {v[0]:>6} {v.min():>6} {v.max():>6} {v[-1]:>6} {d.max():>9} {len(jumps):>9}  {[int(j) for j in jumps[:6]]}")
     lead, follow = np.array([r["0B1B"] for r in rows]), np.array([r["00C5"] for r in rows])
     print(f"  0B1B - 00C5 gap: mean {np.mean(lead - follow):.1f}, min {np.min(lead - follow)}, max {np.max(lead - follow)}")
+    on_map = [r["frame"] for r in rows if r["0B8E"]]
+    print(f"  0B8E set at frames {on_map[0]}-{on_map[-1]} ({len(on_map)} frames)" if on_map else "  0B8E never set")
 
 
 def scripted():
@@ -152,5 +155,5 @@ if __name__ == "__main__":
     for path in sys.argv[1:]:
         agent(path) if path.endswith(".pth") else replay(path)
     print(f"\nScreenshots + CSVs in {OUT}/. Check: does 00C5 rise as the lead Kong visibly advances, "
-          "also after DK is lost? Any jumps other than at deaths?")
+          "also after DK is lost? Any jumps other than at deaths? Is 0B8E set only on the map?")
 
