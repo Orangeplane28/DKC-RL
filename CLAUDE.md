@@ -39,7 +39,7 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - No frame skip: one step = one emulator frame (1/60 s).
 - `myPPO.py`: separate actor/critic Nature-CNNs (`cnn.py`), GAE, clipped surrogate, entropy bonus, MSE value loss, grad clip 0.5, linear LR anneal, KL early stop.
 - Entry points: `THETRAINING.py` (custom PPO, 10M), `diagnostic_run.py` (custom PPO, 200k), `SB3Training.py` (SB3 with the same config and overrides), `hyperparameter_tuning.py` (Ray Tune + Optuna, writes `config_tuned.json` in `config.json` layout).
-- Eval/analysis: `evaluate.py` (the eval protocol: random vs stochastic vs deterministic, any number of `.pth`/`.zip`), `compare.py` (`evaluate.py` on the newest SB3 run and the custom run with the same config and seed), `phase5.py` (baseline vs section reward: six 1M runs, evaluation, table and plot in `results/`; restartable), `validate.py` (RAM checks), `save.py`/`replay_saved.py` (recordings).
+- Eval/analysis: `evaluate.py` (the eval protocol: random vs stochastic vs deterministic, any number of `.pth`/`.zip`), `compare.py` (`evaluate.py` on the newest SB3 run and the custom run with the same config and seed), `phase5.py` (Phase 5b: trains `sectv2_s0..2`, evaluates them with the existing `base_*` and `sect_*` runs, table and plot in `results/phase5b_*`; restartable), `validate.py` (RAM checks), `save.py`/`replay_saved.py` (recordings).
 - Setup on a fresh machine: `pip install -r requirements.txt`, then once `python -m retro.import roms/`. Dev extras (tests, tuning, recording): `requirementstest.txt`.
 
 ## Reward (`TheRewards.py`)
@@ -64,7 +64,7 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - Read via `self.env.unwrapped.get_ram()`; combine as `low + 256 * high`.
 
 ## State as of 2026-12-19
-Done (locally; GitHub's last commit is 2026-09-20 and has none of this):
+Done (origin/main is at 0602c50, 2026-12-17; later commits are local only):
 - Reward double count removed; `get_action(deterministic=...)`; `compare.py` evaluates both agents deterministically.
 - GAE: `ep_dones` appended after the step; truncated episodes bootstrap with V(final obs); mid-episode mask uses `ep_dones[t]` (was `t+1`). Hand-checked.
 - Game id `-v0`; unused `torchvision` import removed; requirements files; .gitignore (checkpoints, logs, episodes; since Phase 1 also the ROM, `*.bk2` and RAM-tool outputs).
@@ -150,10 +150,11 @@ Pooled (93 episodes, ± std of seed means): stochastic baseline 1331 ± 1059 vs 
 - Same ranking as v1: section reward beats baseline on every seed and both policies, and now also completes the level. Six sampled episodes did (sect_s0 4, s1 1, s2 1); v1 recorded none. The level ends at x ≈ 5280-5300 on `$00C5`.
 - When DK stays alive, x is ~14 px lower than in v1 (Diddy trails him), e.g. base_s2 156 → 141 and sect_s0 deterministic 891 → 876.
 - When DK is lost, x now follows Diddy. Random rose from 1181 to 1440 because random episodes often lose DK and carry on. sect_s1 deterministic fell from 3756 to 3629 and sect_s2 from 3943 to 3717, because v1 counted where DK flew when hit.
-- Both of those deterministic section policies end at x 3714-3717: DK is hit near 3750 and Diddy then stays at 3714 until the time limit (sect_s2) or dies there (sect_s1). It's the same obstacle in both.
+- Both of those deterministic section policies end at x 3714-3717, at the same obstacle: a staircase of ledges that needs a jump (replayed, no-op start 0). DK first gets stuck against the ledge at DK x 3551 for ~200-250 steps, pressing RIGHT, until a Kremling walks down and hits him there; the 3887/3943 he reaches is his flight after the hit. Diddy goes on to the next ledge at 3714 and is stuck again: neither policy presses a jump action (B, RIGHT+B) there. sect_s1 holds RIGHT until the next Kremling kills Diddy; in sect_s2 that Kremling passes and it holds RIGHT+Y for the last ~1,200 steps.
 
 Open problems:
-- Retrain with the fixed measurement before drawing conclusions about the reward itself: every Phase 5 run was trained with a section reward that stopped paying once DK was lost.
+- Phase 5b (`python phase5.py`, not run yet): retrain only the section runs with the fixed reward as `sectv2_s0..2`, because `sect_*` were trained with a section reward that stopped paying once DK was lost.
+- The baselines are not retrained. With `section_reward=0`, x reaches only logging, and the first 12 iterations of base_s0 reproduce exactly under the new code (all losses, returns and reward parts). The completion check also ends training episodes: no baseline training episode ended by a detected completion, but one by Diddy alone would have gone unnoticed, so that can't be fully excluded (0 of 186 baseline eval episodes complete the level).
 - Find what `$00C5` reads after DK rejoins from a DK barrel (not seen yet).
 - The GitHub repo was public with `roms/DonkeyKongCountry.sfc` in history (owner is making it private). Purge history only on my explicit request, before any public release.
 
