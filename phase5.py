@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Baseline vs section reward, 3 seeds each, then evaluation, table and plot:
-  python phase5.py [--steps 1000000] [--episodes 31] [--out .] [--prefix phase5]
+Trains the section reward with the fixed x (sectv2, 3 seeds), then evaluates it next to the existing base and sect runs:
+  python phase5.py [--steps 1000000] [--episodes 31] [--out .] [--prefix phase5b]
 Finished runs are skipped, so after a crash just start it again. Writes to <out>/runs and <out>/results/<prefix>_*.
 """
 import argparse
@@ -17,9 +17,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 REPO = Path(__file__).parent
-SECTION_REWARD = {"base": 0, "sect": 6}
-LABELS = {"base": "baseline", "sect": "section reward"}
-COLORS = {"base": "#257de0", "sect": "#f47230"}
+SECTION_REWARD = {"base": 0, "sect": 6, "sectv2": 6}
+LABELS = {"base": "baseline", "sect": "section reward (DK x)", "sectv2": "section reward (fixed x)"}
+COLORS = {"base": "#257de0", "sect": "#f47230", "sectv2": "#1b9e77"}
 SEEDS = (0, 1, 2)
 MODES = ("stochastic", "deterministic")
 
@@ -29,7 +29,8 @@ def train_all(runs, steps):
     for seed in SEEDS:
         for cond, section_reward in SECTION_REWARD.items():
             name = f"{cond}_s{seed}"
-            if not list(runs.glob(f"{name}_*/final.pth")):
+            #base and sect can't be retrained here: sect used the old DK-only x
+            if cond == "sectv2" and not list(runs.glob(f"{name}_*/final.pth")):
                 #one process per run, so its memory is freed before the next one starts
                 subprocess.run([sys.executable, "THETRAINING.py", f"name={name}", f"seed={seed}", f"total_steps={steps}",
                                 f"reward.section_reward={section_reward}"], cwd=REPO, env={**os.environ, "RUNS_DIR": str(runs)}, check=True)
@@ -80,7 +81,7 @@ def table(summary):
 
 def plot(evals, summary, path):
     rng = np.random.default_rng(0)
-    fig, axes = plt.subplots(1, 2, figsize=(10, 5), sharey=True, layout="constrained")
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5), sharey=True, layout="constrained")
     for ax, mode in zip(axes, MODES):
         ticks = []
         for i, cond in enumerate(SECTION_REWARD):
@@ -96,7 +97,7 @@ def plot(evals, summary, path):
         ax.annotate(f"random {random:.0f}", (1, random), xycoords=("axes fraction", "data"), xytext=(-4, 4),
                     textcoords="offset points", ha="right", color="#666666", fontsize=9)
         ax.set_xticks(range(len(ticks)), ticks)
-        ax.set_xlim(-0.5, 1.9)
+        ax.set_xlim(-0.5, len(ticks) - 0.1)
         ax.set_title(f"{mode} policy", fontsize=11)
         ax.spines[["top", "right"]].set_visible(False)
     axes[0].set_ylabel("furthest x")
@@ -111,7 +112,7 @@ if __name__ == "__main__":
     parser.add_argument("--steps", type=int, default=1000000)
     parser.add_argument("--episodes", type=int, default=31)
     parser.add_argument("--out", type=Path, default=REPO)
-    parser.add_argument("--prefix", default="phase5")
+    parser.add_argument("--prefix", default="phase5b")
     args = parser.parse_args()
     out = args.out.resolve()
 
