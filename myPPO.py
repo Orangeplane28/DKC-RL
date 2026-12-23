@@ -202,7 +202,7 @@ class PPO:
             #update policy
             step = batch_obs.size(0)
             inds = np.arange(step)
-            clip_fracs = []
+            stats = {k: [] for k in ('actor_loss', 'critic_loss', 'entropy', 'approx_kl', 'clip_fraction')}  #trained minibatches only
             for _ in range(self.n_updates_per_iteration):
                 np.random.shuffle(inds)
 
@@ -228,7 +228,7 @@ class PPO:
                     #Probability ratio between new and old policy
                     logratios = curr_log_probs - mini_log_prob
                     ratios = torch.exp(logratios)
-                    clip_fracs.append(((ratios - 1).abs() > self.clip).float().mean().item())
+                    clip_frac = ((ratios - 1).abs() > self.clip).float().mean()
 
                     #estimate and clip KL Divergence = difference in policy distribution
                     approx_kl = ((ratios - 1) - logratios).mean()
@@ -262,18 +262,17 @@ class PPO:
                     #norm of gradient, and clipped if too big
                     nn.utils.clip_grad_norm_(self.critic.parameters(), self.max_grad_norm)
                     self.critic_optim.step()
-
-                #log in tensorflow
-                self.writer.add_scalar('Loss/actor_loss', actor_loss.item(), timesN)
-                self.writer.add_scalar('Loss/critic_loss', critic_loss.item(), timesN)
-                self.writer.add_scalar('Loss/entropy', entropy_loss.item(), timesN)
-                self.writer.add_scalar('Loss/approx_kl', approx_kl.item(), timesN)
-                self.writer.add_scalar('Train/learning_rate', new_lr, timesN)
+                    for k, v in zip(stats, (actor_loss, critic_loss, entropy_loss, approx_kl, clip_frac)):
+                        stats[k].append(v.item())
 
                 if approx_kl > self.target_kl:
                     break
+            #log in tensorflow
+            for k, v in stats.items():
+                if v:
+                    self.writer.add_scalar(f'Loss/{k}', np.mean(v), timesN)
+            self.writer.add_scalar('Train/learning_rate', new_lr, timesN)
             self.writer.add_scalar('Loss/explained_variance', explained_var.item(), timesN)
-            self.writer.add_scalar('Loss/clip_fraction', np.mean(clip_fracs), timesN)
             #progress
             self._log_summary()
             if callback:

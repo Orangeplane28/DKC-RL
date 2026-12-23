@@ -219,6 +219,15 @@ def test_kl_early_stop_ends_all_epochs():
     assert len(count_minibatches(agent, 8)) == 2
 
 
+def test_kl_early_stop_logs_only_trained_minibatches():
+    agent = PPO(vec(), timesteps_per_batch=8, lr=1e-2, target_kl=1e-4)
+    agent.learn(8, "run")
+    # one minibatch trained (policy unchanged, so ratio 1); the rejected second one must not leak into the logs
+    assert logged("Loss/clip_fraction") == [0] and logged("Loss/approx_kl")[0] <= 1e-4
+    assert all(len(logged(f"Loss/{k}")) == 1 for k in ("actor_loss", "critic_loss", "entropy"))
+    assert len(logged("Train/learning_rate")) == 1
+
+
 def test_minibatches_are_even():
     agent = PPO(vec(ep_len=9), timesteps_per_batch=9, n_updates_per_iteration=1, target_kl=1e9)
     assert count_minibatches(agent, 9) == [3, 2, 2, 2]
