@@ -15,9 +15,10 @@ from torch.distributions import Categorical
 
 
 class PPO:
-    def __init__(self, env, **hyperparameters):
+    def __init__(self, env, frame_skip=1, **hyperparameters):
         #intialize hyperparameters
         self._init_hyperparameters(hyperparameters)
+        self.frame_skip = frame_skip  #timesteps, checkpoints and the LR schedule count emulator frames
         #Environment: a vector env for learn(), a single env is enough for get_action()
         self.env = env
         self.num_envs = getattr(env, "num_envs", 1)
@@ -179,7 +180,7 @@ class PPO:
             batch_obs, batch_acts, batch_log_probs = batch_obs.flatten(0, 1), batch_acts.flatten(), batch_log_probs.flatten()
 
             #number of timesteps this batch
-            timesN += batch_acts.numel()
+            timesN += batch_acts.numel() * self.frame_skip  #slightly over: an episode's last step can be cut short
             iN += 1
             #logger
             self.logger['timesteps'] = timesN

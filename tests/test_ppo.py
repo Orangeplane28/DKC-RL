@@ -208,6 +208,12 @@ def test_learn_calls_back_every_iteration():
     assert seen == [8, 16, 24]
 
 
+def test_timesteps_count_frames():
+    seen = []
+    PPO(vec(), 4, timesteps_per_batch=8).learn(64, "run", callback=lambda a: seen.append(int(a.logger['timesteps'])))
+    assert seen == [32, 64]
+
+
 def logged(tag):
     events = EventAccumulator("run").Reload()
     return [e.value for e in events.Scalars(tag)]

@@ -165,6 +165,26 @@ def test_side_room_holds_x():
     assert not any(i["completed"] for i in infos)
 
 
+def test_frame_skip_sums_frames_and_the_time_limit_counts_frames(monkeypatch):
+    fake = FakeRetro(xs=[54, 54, 81])
+    monkeypatch.setattr(makeenviornment.retro, "make", lambda **kw: fake)
+    env = makeenviornment.make_dkc_env(frame_skip=4, max_episode_steps=10, idle_threshold=6)
+    env.reset()
+    steps = [env.step(2) for _ in range(3)]
+    assert fake.t == 10 and [s[3] for s in steps] == [False, False, True]
+    assert steps[0][4]["reward_parts"] == pytest.approx({"score": 0, "death": 0, "left": -2, "section": 6, "idle": 0, "time": -0.2})
+    assert [s[1] for s in steps] == pytest.approx([3.8, -2.35, -1.2])  # idle pays from the 6th frame
+
+
+def test_frame_skip_stops_on_death(monkeypatch):
+    fake = FakeRetro(lives=[5, 5, 4])
+    monkeypatch.setattr(makeenviornment.retro, "make", lambda **kw: fake)
+    env = makeenviornment.make_dkc_env(frame_skip=4)
+    env.reset()
+    _, reward, terminated, _, _ = env.step(1)
+    assert terminated and fake.t == 2 and reward == pytest.approx(-150.1)
+
+
 def test_vec_env_autoresets_and_keeps_the_final_obs(monkeypatch):
     monkeypatch.setattr(makeenviornment.retro, "make", lambda **kw: FakeRetro(xs=[54, 54, 81]))  # forked workers see it
     env = makeenviornment.make_vec_env(load_config(["ppo.num_envs=2", "env.max_episode_steps=3"]))

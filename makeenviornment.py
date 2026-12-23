@@ -1,3 +1,4 @@
+from collections import Counter
 from functools import partial
 import retro
 import gymnasium as gym
@@ -13,7 +14,8 @@ def make_dkc_env(
     width=84,
     height=84,
     frame_stack=4,
-    max_episode_steps= 3000,  
+    max_episode_steps= 3000,
+    frame_skip=1,
     render_mode= None,
     **reward): #reward settings go to TheRewards
 
@@ -24,11 +26,28 @@ def make_dkc_env(
         render_mode=render_mode
     )
     env = ActionDWrapper(env)
+    env = TheRewards(env, **reward)  #below the frame skip, so rewards, idle_threshold and the time limit count frames
+    env = TimeLimit(env, max_episode_steps=max_episode_steps)
+    env = FrameSkip(env, frame_skip)
     env = PreprocessFrame(env, width, height)
     env = FrameStack(env, frame_stack) #AI sees velocity
-    env = TimeLimit(env, max_episode_steps=max_episode_steps)
-    env = TheRewards(env, **reward)
     return env
+
+class FrameSkip(gym.Wrapper):
+    def __init__(self, env, skip):
+        super().__init__(env)
+        self.skip = skip
+
+    def step(self, action):
+        total, parts = 0.0, Counter()
+        for _ in range(self.skip):
+            obs, rew, terminated, truncated, info = self.env.step(action)
+            total += rew
+            parts.update(info["reward_parts"])
+            if terminated or truncated:
+                break
+        info["reward_parts"] = dict(parts)
+        return obs, total, terminated, truncated, info
 
 def make_vec_env(cfg):
     #one emulator per process; same-step autoreset keeps the final obs for the truncation bootstrap

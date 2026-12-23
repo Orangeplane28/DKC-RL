@@ -20,7 +20,7 @@ def train_tune(config):
     cfg = load_config()
     env = make_vec_env(cfg)
     seed_all(cfg["seed"], env)
-    agent = PPO(env, **{**cfg["ppo"], **config})
+    agent = PPO(env, cfg["env"]["frame_skip"], **{**cfg["ppo"], **config})
 
     def report(agent):
         if not agent.logger['batch_lens']: #no episode finished in this batch

@@ -14,7 +14,7 @@ from myPPO import PPO
 def train_custom_ppo(cfg):
     env = make_vec_env(cfg)
     seed_all(cfg["seed"], env)
-    agent = PPO(env, **cfg["ppo"])
+    agent = PPO(env, cfg["env"]["frame_skip"], **cfg["ppo"])
     run_dir = make_run_dir(cfg)
     print(f"{run_dir} on {agent.device}")
     try:
