@@ -6,6 +6,8 @@ Research question: does a RAM-based progress reward fix PPO's exploration failur
 Success metric: evaluation furthest x (and deaths, completion) across 3+ seeds, baseline vs intervention, with replays.
 Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is working code; keep explanations short.
 
+**Status (2026-12-23): wrapped up.** No more training runs or new experiments. Remaining work is presentation only (README, figures, videos); setup and the Phase 5 reproduce commands are in `README.md`, exact package versions in `requirements-lock.txt`, MIT `LICENSE`.
+
 ## How to work in this repo
 - Read the relevant code and trace its callers before changing anything. Check the code, not this file, when they disagree, and tell me.
 - Work in the phases below. Stop after each phase: show the diff and test output, wait for my OK.
@@ -40,7 +42,7 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - `myPPO.py`: separate actor/critic Nature-CNNs (`cnn.py`), GAE, clipped surrogate, entropy bonus, MSE value loss, grad clip 0.5, linear LR anneal, KL early stop.
 - Entry points: `THETRAINING.py` (custom PPO, 10M), `diagnostic_run.py` (custom PPO, 200k), `SB3Training.py` (SB3 with the same config and overrides), `hyperparameter_tuning.py` (Ray Tune + Optuna, writes `config_tuned.json` in `config.json` layout).
 - Eval/analysis: `evaluate.py` (the eval protocol: random vs stochastic vs deterministic, any number of `.pth`/`.zip`), `compare.py` (`evaluate.py` on the newest SB3 run and the custom run with the same config and seed), `phase5.py` (Phase 5b: trains `sectv2_s0..2`, evaluates them with the existing `base_*` and `sect_*` runs, table and plot in `results/phase5b_*`; restartable), `validate.py` (RAM checks), `save.py`/`replay_saved.py` (recordings).
-- Setup on a fresh machine: `pip install -r requirements.txt`, then once `python -m retro.import roms/`. Dev extras (tests, tuning, recording): `requirementstest.txt`.
+- Setup on a fresh machine: `pip install -r requirements-lock.txt` (exact versions; `requirements.txt` is the loose list), then once `python -m retro.import roms/`. Dev extras (tests, tuning, recording): `requirementstest.txt`.
 
 ## Reward (`TheRewards.py`)
 - score (= bananas) delta × 10, wraparound guarded
@@ -153,7 +155,7 @@ Pooled (93 episodes, ± std of seed means): stochastic baseline 1331 ± 1059 vs 
 - Both of those deterministic section policies end at x 3714-3717, at the same obstacle: a staircase of ledges that needs a jump (replayed, no-op start 0). DK first gets stuck against the ledge at DK x 3551 for ~200-250 steps, pressing RIGHT, until a Kremling walks down and hits him there; the 3887/3943 he reaches is his flight after the hit. Diddy goes on to the next ledge at 3714 and is stuck again: neither policy presses a jump action (B, RIGHT+B) there. sect_s1 holds RIGHT until the next Kremling kills Diddy; in sect_s2 that Kremling passes and it holds RIGHT+Y for the last ~1,200 steps.
 
 Open problems:
-- Phase 5b (`python phase5.py`, not run yet): retrain only the section runs with the fixed reward as `sectv2_s0..2`, because `sect_*` were trained with a section reward that stopped paying once DK was lost.
+- Phase 5b (`python phase5.py`) has run: `sectv2_s0..2` (section reward with the fixed x), results in `results/phase5b_*` (not yet committed or analysed). Pooled, sectv2 is below sect and above baseline: stochastic 2181 ± 63 (3/93 completions) vs sect 2837 ± 531 (6/93) vs baseline 1331 ± 1059 (0/93); deterministic 1856 ± 1510 vs 2741 ± 1615 vs 465 ± 385, and sectv2 dies in all 93 deterministic episodes.
 - The baselines are not retrained. With `section_reward=0`, x reaches only logging, and the first 12 iterations of base_s0 reproduce exactly under the new code (all losses, returns and reward parts). The completion check also ends training episodes: no baseline training episode ended by a detected completion, but one by Diddy alone would have gone unnoticed, so that can't be fully excluded (0 of 186 baseline eval episodes complete the level).
 - Find what `$00C5` reads after DK rejoins from a DK barrel (not seen yet).
 - The GitHub repo was public with `roms/DonkeyKongCountry.sfc` in history (owner is making it private). Purge history only on my explicit request, before any public release.
