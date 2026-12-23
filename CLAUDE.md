@@ -6,7 +6,7 @@ Research question: does a RAM-based progress reward fix PPO's exploration failur
 Success metric: evaluation furthest x (and deaths, completion) across 3+ seeds, baseline vs intervention, with replays.
 Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is working code; keep explanations short.
 
-**Status (2026-12-23): wrapped up.** No more training runs or new experiments. Remaining work is presentation only (README, figures, videos); setup and the Phase 5 reproduce commands are in `README.md`, exact package versions in `requirements-lock.txt`, MIT `LICENSE`.
+**Status (2026-12-23):** Phase 5 is finished and presented (README, figures, videos). The training engine was then extended (vector envs, frame skip, no-op starts, 6000-frame limit, an 8th action, resume, periodic eval) for a new round of runs; results from before that are reproducible only at commit d31243b (see `README.md`). Exact package versions in `requirements-lock.txt`, MIT `LICENSE`.
 
 ## How to work in this repo
 - Read the relevant code and trace its callers before changing anything. Check the code, not this file, when they disagree, and tell me.
@@ -31,24 +31,28 @@ Owner knows undergrad CS, linear algebra, probability and intro RL. Priority is 
 - RAM is used for reward and evaluation only, never as policy input (observations stay pixels).
 - The emulator is deterministic and every episode starts from the same state, so N deterministic eval episodes are one trajectory. Evaluate with stochastic episodes and/or deterministic episodes after a random 0–30 no-op start.
 - Baseline = same config with `section_reward = 0`, so the comparison differs in one setting only.
-- Compute: an RTX 3070 Ti (laptop) is visible to PyTorch in WSL and custom PPO uses it (`agent.device`). Short benchmark: ~160 steps/s on GPU vs ~125 on CPU (200k steps ≈ 20 min); the one-env rollout is the bottleneck.
+- Compute: an RTX 3070 Ti (laptop) is visible to PyTorch in WSL and custom PPO uses it (`agent.device`). Full training iterations (rollout + update), frames/s: 1 env 151 (frame skip 1) / 364 (skip 4); 4 envs 416 / 969; 8 envs 535 / 1649. Peak RAM (PSS, main + workers) 2.1 GB with 1 env, 2.6 GB with 8 (~75 MB per extra worker; RSS sum 4.8 GB).
 
 ## Pipeline (confirmed in code)
 `makeenviornment.make_dkc_env()`:
 `retro.make("DonkeyKongCountry-Snes-v0")` (the `-v0` is required; `state=` is set explicitly to Level 1)
-→ `ActionDWrapper` (Discrete 7: noop, RIGHT, LEFT, B=jump, RIGHT+B, Y=run/roll, RIGHT+Y)
-→ `PreprocessFrame` (gray 84×84×1) → `FrameStackObservation(4)` → `TimeLimit(3000)` → `TheRewards`.
-- No frame skip: one step = one emulator frame (1/60 s).
-- `myPPO.py`: separate actor/critic Nature-CNNs (`cnn.py`), GAE, clipped surrogate, entropy bonus, MSE value loss, grad clip 0.5, linear LR anneal, KL early stop.
-- Entry points: `THETRAINING.py` (custom PPO, 10M), `diagnostic_run.py` (custom PPO, 200k), `SB3Training.py` (SB3 with the same config and overrides), `hyperparameter_tuning.py` (Ray Tune + Optuna, writes `config_tuned.json` in `config.json` layout).
-- Eval/analysis: `evaluate.py` (the eval protocol: random vs stochastic vs deterministic, any number of `.pth`/`.zip`), `compare.py` (`evaluate.py` on the newest SB3 run and the custom run with the same config and seed), `phase5.py` (Phase 5b: trains `sectv2_s0..2`, evaluates them with the existing `base_*` and `sect_*` runs, table and plot in `results/phase5b_*`; restartable), `validate.py` (RAM checks), `save.py`/`replay_saved.py` (recordings).
+→ `ActionDWrapper` (Discrete `n_actions`=8: noop, RIGHT, LEFT, B=jump, RIGHT+B, Y=run/roll, RIGHT+Y, RIGHT+Y+B; `n_actions=7` is the old set)
+→ `TheRewards` → `TimeLimit(max_episode_steps=6000)` → `FrameSkip(frame_skip)` → `PreprocessFrame` (gray 84×84×1) → `FrameStackObservation(4)` → `NoopReset(noop_max)`.
+- `TheRewards` and `TimeLimit` sit below the frame skip, so rewards, `idle_threshold` and `max_episode_steps` count emulator frames (1/60 s). `FrameSkip` repeats the action, sums rewards and reward parts, stops on termination/truncation; the stack holds the last 4 agent steps.
+- `NoopReset`: 0..`noop_max` no-op agent steps after each reset, drawn from the env's seeded `np_random`. Training only; evaluation forces `noop_max=0` and sets its own.
+- `make_vec_env(cfg)`: `ppo.num_envs` emulators, one per forked process (`AsyncVectorEnv`, same-step autoreset; workers ignore SIGINT so Ctrl+C saves `interrupted.pth` cleanly). The env factory also runs once in the main process to read the spaces.
+- `myPPO.py`: separate actor/critic Nature-CNNs (`cnn.py`), GAE, clipped surrogate, entropy bonus, MSE value loss, grad clip 0.5, linear LR anneal, KL early stop (logs only trained minibatches). A rollout is `timesteps_per_batch` agent steps across all envs; unfinished episodes carry over and bootstrap from V at the batch edge; truncation bootstraps from V(final obs). Timesteps, `total_steps`, `checkpoint_every`, `eval_every` and the LR schedule count frames (agent steps × frame_skip).
+- Checkpoints hold weights, optimisers, frame count, iteration and numpy/torch/CUDA RNG states. `THETRAINING.py --resume runs/<run>` continues from the newest `.pth` with the run's own config (emulator states aren't saved: envs restart their episodes).
+- Periodic eval every `ppo.eval_every` frames (`evaluate.periodic_eval`, in the main process): 10 stochastic + 10 greedy episodes with 0, 3, ..., 27 no-op starts, logged under `Eval/` (furthest x mean and max, completion rate). ~90 s each at frame skip 1 with an untrained policy.
+- Entry points: `THETRAINING.py` (custom PPO, 10M), `diagnostic_run.py` (custom PPO, 200k), `SB3Training.py` (SB3 with the same config and overrides; ignores `num_envs` and counts agent steps, so it matches custom PPO only at `num_envs=1`, `frame_skip=1`), `hyperparameter_tuning.py` (Ray Tune + Optuna, writes `config_tuned.json` in `config.json` layout).
+- Eval/analysis: `evaluate.py` (the eval protocol: random vs stochastic vs deterministic, any number of `.pth`/`.zip`; each checkpoint in its own run's `config.json` env and reward with its own action count), `compare.py` (`evaluate.py` on the newest SB3 run and the custom run with the same config and seed), `phase5.py` (Phase 5b: trains `sectv2_s0..2`, evaluates them with the existing `base_*` and `sect_*` runs, table and plot in `results/phase5b_*`; restartable), `validate.py` (RAM checks), `save.py`/`replay_saved.py` (recordings).
 - Setup on a fresh machine: `pip install -r requirements-lock.txt` (exact versions; `requirements.txt` is the loose list), then once `python -m retro.import roms/`. Dev extras (tests, tuning, recording): `requirementstest.txt`.
 
 ## Reward (`TheRewards.py`)
 - score (= bananas) delta × 10, wraparound guarded
 - death (lives drop) −150, and the episode ends
-- LEFT −0.5; time −0.05/step; idle −0.05/step after 180 steps without score
-- section progress: +6 the first time the Kongs reach each new 40-px stretch of level x (`$00C5`, see RAM), max one per step
+- LEFT −0.5; time −0.05/frame; idle −0.05/frame after 180 frames without score (all per frame, summed over a frame skip)
+- section progress: +6 the first time the Kongs reach each new 40-px stretch of level x (`$00C5`, see RAM), max one per frame
 - completing the level (map flag `$0B8E` set, no life lost) ends the episode as a true terminal (`info["completed"]`), no bonus
 - Native retro reward is not added (it was double-counted before).
 - Known flaw: when not progressing, per-step penalties (~−0.1) make dying before ~1,500 steps cheaper than surviving. Not yet fixed.

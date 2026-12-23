@@ -72,14 +72,18 @@ python THETRAINING.py name=baseline_s0 seed=0 total_steps=1000000 reward.section
 python evaluate.py runs/*/final.pth --video
 ```
 
-To repeat the whole experiment, train the first six agents at the commit that still had the old position reading, then let `phase5.py` train the corrected ones and evaluate all nine. Both scripts skip finished runs, so they can be restarted. GPU training may not reproduce the numbers exactly.
+All settings are in `config.json`; every run writes its config, commit and checkpoints to `runs/<name>_<timestamp>/`.
+The baseline (`base`) and the first section-reward runs (`sect`) were trained at commit 0602c50, when progress was read from DK's x; `sectv2` was trained with the fixed x at d31243b. After d31243b the training engine changed (parallel envs, frame skip, no-op starts, a 6000-frame limit, an 8th action, rollouts that no longer finish every episode), so Phase 5 can only be reproduced from worktrees at those two commits. From the repo root:
 
 ```bash
 git worktree add ../DKC-RL-phase5 0602c50
-(cd ../DKC-RL-phase5 && python phase5.py --out "$OLDPWD")
-python phase5.py
+git worktree add ../DKC-RL-phase5b d31243b
+(cd ../DKC-RL-phase5 && python phase5.py --out "$OLDPWD")    # trains base_s0..2 and sect_s0..2 into ./runs
+(cd ../DKC-RL-phase5b && python phase5.py --out "$OLDPWD")   # trains sectv2_s0..2, evaluates all nine, writes results/phase5b_*
+git worktree remove ../DKC-RL-phase5
+git worktree remove ../DKC-RL-phase5b
 ```
 
-The PPO code is in `myPPO.py`, the networks in `cnn.py` and the reward in `TheRewards.py`. `pytest` runs the tests without a ROM. `SB3Training.py` trains Stable-Baselines3 on the same setup, but there are no results from it here.
+The current `evaluate.py` re-evaluates any of these checkpoints in its own run's settings (its `config.json`, 3000-frame limit, 7 actions).
 
-The game runs through [stable-retro](https://github.com/Farama-Foundation/stable-retro). The algorithm is from [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347), and the network layout is from [the DQN Nature paper](https://www.nature.com/articles/nature14236). Donkey Kong Country belongs to Nintendo and Rare. The code is under the MIT license.
+Each run is 1M env steps (about 1.5-2 h on an RTX 3070 Ti laptop GPU); both scripts skip finished runs, so they can be restarted after a crash. Evaluation is 31 episodes per policy with 0-30 no-op starts (`evaluate.py`). Retraining on a GPU may not be bit-identical to the original runs.
