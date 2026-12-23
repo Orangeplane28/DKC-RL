@@ -35,6 +35,7 @@ class FakeRetro(gym.Env):
         return ram
 
     def reset(self, seed=None, options=None):
+        super().reset(seed=seed)
         self.t = 0
         return np.zeros((224, 256, 3), np.uint8), self._info()
 
@@ -183,6 +184,27 @@ def test_frame_skip_stops_on_death(monkeypatch):
     env.reset()
     _, reward, terminated, _, _ = env.step(1)
     assert terminated and fake.t == 2 and reward == pytest.approx(-150.1)
+
+
+def test_noop_starts_are_random_and_seeded(monkeypatch):
+    fake = FakeRetro()
+    monkeypatch.setattr(makeenviornment.retro, "make", lambda **kw: fake)
+    env = makeenviornment.make_dkc_env(noop_max=30, frame_skip=2)
+
+    def starts(seed):
+        env.reset(seed=seed)
+        return [fake.t] + [env.reset() and fake.t for _ in range(19)]
+
+    first = starts(0)
+    assert first == starts(0) != starts(1)
+    assert len(set(first)) > 5 and all(t % 2 == 0 and t <= 60 for t in first)
+
+
+def test_no_noops_by_default(monkeypatch):
+    fake = FakeRetro()
+    monkeypatch.setattr(makeenviornment.retro, "make", lambda **kw: fake)
+    env = makeenviornment.make_dkc_env()
+    assert all(env.reset() and fake.t == 0 for _ in range(5))
 
 
 def test_vec_env_autoresets_and_keeps_the_final_obs(monkeypatch):

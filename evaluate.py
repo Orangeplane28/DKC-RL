@@ -75,7 +75,7 @@ def print_row(name, s):
 
 def evaluate(ckpts, episodes=31, seed=0, video=False):
     cfg = load_config()
-    env = make_dkc_env(**cfg["env"], **cfg["reward"])
+    env = make_dkc_env(**{**cfg["env"], "noop_max": 0}, **cfg["reward"])  #the protocol sets its own no-ops
 
     def measure(policy, writer=None):
         seed_all(seed, env)

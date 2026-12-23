@@ -16,6 +16,7 @@ def make_dkc_env(
     frame_stack=4,
     max_episode_steps= 3000,
     frame_skip=1,
+    noop_max=0,
     render_mode= None,
     **reward): #reward settings go to TheRewards
 
@@ -31,7 +32,22 @@ def make_dkc_env(
     env = FrameSkip(env, frame_skip)
     env = PreprocessFrame(env, width, height)
     env = FrameStack(env, frame_stack) #AI sees velocity
+    env = NoopReset(env, noop_max)
     return env
+
+class NoopReset(gym.Wrapper):
+    #the emulator is deterministic, so random no-op starts are what varies the episodes
+    def __init__(self, env, noop_max):
+        super().__init__(env)
+        self.noop_max = noop_max
+
+    def reset(self, **kwargs):
+        obs, info = self.env.reset(**kwargs)
+        for _ in range(self.np_random.integers(self.noop_max + 1)):
+            obs, _, terminated, truncated, _ = self.env.step(0)
+            if terminated or truncated:
+                obs, info = self.env.reset()
+        return obs, info
 
 class FrameSkip(gym.Wrapper):
     def __init__(self, env, skip):
