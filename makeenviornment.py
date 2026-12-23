@@ -14,7 +14,7 @@ def make_dkc_env(
     width=84,
     height=84,
     frame_stack=4,
-    max_episode_steps= 3000,
+    max_episode_steps=6000,
     frame_skip=1,
     noop_max=0,
     render_mode= None,

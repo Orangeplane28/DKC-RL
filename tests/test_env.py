@@ -58,7 +58,7 @@ def test_dkc_env_pipeline(monkeypatch):
         _, _, terminated, truncated, _ = env.step(1)
         assert not terminated
         steps += 1
-    assert steps == 3000
+    assert steps == 6000
 
 
 @pytest.mark.parametrize("action, pressed", enumerate(

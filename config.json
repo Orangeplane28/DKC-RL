@@ -4,7 +4,7 @@
   "total_steps": 10000000,
   "env": {
     "state": "1Player.CongoJungle.JungleHijinks.Level1",
-    "max_episode_steps": 3000,
+    "max_episode_steps": 6000,
     "frame_skip": 1,
     "noop_max": 0
   },
