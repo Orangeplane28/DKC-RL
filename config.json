@@ -31,6 +31,7 @@
     "max_grad_norm": 0.5,
     "target_kl": 0.02,
     "checkpoint_every": 500000,
-    "num_envs": 1
+    "num_envs": 1,
+    "eval_every": 500000
   }
 }

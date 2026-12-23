@@ -75,6 +75,32 @@ def print_row(name, s):
           f"{s['length']:>7.0f} {s['deaths']:>6} {s['completions']:>5}  {top}", flush=True)
 
 
+def run_config(run_dir):
+    path = Path(run_dir) / "config.json"
+    return json.loads(path.read_text()) if path.exists() else load_config()
+
+
+def eval_env(cfg, n_actions):
+    return make_dkc_env(**{**cfg["env"], "noop_max": 0, "n_actions": n_actions}, **cfg["reward"])  #the protocol sets its own no-ops
+
+
+def periodic_eval(run_dir, episodes=10):
+    #for PPO.learn: stochastic and greedy episodes starting with 0, 3, ..., 27 no-ops
+    env = None
+
+    def run(agent):
+        nonlocal env
+        if env is None:
+            env = eval_env(run_config(run_dir), agent.act_dim)
+        scalars = {}
+        for mode in ("stochastic", "greedy"):
+            s = summarize([run_episode(env, lambda obs: agent.get_action(obs, mode == "greedy")[0], 3 * ep) for ep in range(episodes)])
+            scalars |= {f"{mode}/furthest_x": s["furthest_x"]["mean"], f"{mode}/furthest_x_max": s["furthest_x"]["max"],
+                        f"{mode}/completion_rate": s["completions"] / episodes}
+        return scalars
+    return run
+
+
 def evaluate(ckpts, episodes=31, seed=0, video=False):
     cfg = load_config()
     randoms = {}
@@ -86,9 +112,8 @@ def evaluate(ckpts, episodes=31, seed=0, video=False):
     print(f"furthest x over {episodes} episodes each")
     print(f"{'policy':<14} {'mean':>6} {'median':>6} {'std':>5} {'min':>5} {'max':>5} {'length':>7} {'deaths':>6} {'compl':>5}  top actions")
     for ckpt in map(Path, ckpts):
-        env_cfg = {**cfg["env"], "noop_max": 0}  #the protocol sets its own no-ops
-        env, policy = load_policy(ckpt, lambda n: make_dkc_env(**{**env_cfg, "n_actions": n}, **cfg["reward"]))
-        env_cfg["n_actions"] = int(env.action_space.n)
+        env, policy = load_policy(ckpt, lambda n: eval_env(cfg, n))
+        env_cfg = {**cfg["env"], "noop_max": 0, "n_actions": int(env.action_space.n)}
         key = json.dumps([env_cfg, cfg["reward"]], sort_keys=True)
         if key not in randoms:
             randoms[key] = measure(env, lambda obs: env.action_space.sample())

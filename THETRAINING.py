@@ -10,6 +10,7 @@ import json
 import sys
 from pathlib import Path
 
+from evaluate import periodic_eval
 from experiment import load_config, make_run_dir, seed_all
 from makeenviornment import make_vec_env
 from myPPO import PPO
@@ -27,7 +28,7 @@ def train_custom_ppo(cfg, run_dir=None):
         run_dir = make_run_dir(cfg)
     print(f"{run_dir} on {agent.device}")
     try:
-        agent.learn(cfg["total_steps"], run_dir)
+        agent.learn(cfg["total_steps"], run_dir, evaluate=periodic_eval(run_dir))
         agent.save(run_dir / "final.pth")
     except KeyboardInterrupt:
         agent.save(run_dir / "interrupted.pth")

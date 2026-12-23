@@ -230,6 +230,18 @@ def test_learn_calls_back_every_iteration():
     assert seen == [8, 16, 24]
 
 
+def test_periodic_eval_is_logged():
+    calls = []
+
+    def evaluate(agent):
+        calls.append(agent.logger['timesteps'])
+        return {"greedy/furthest_x": 100.0 + len(calls), "greedy/completion_rate": 0.5}
+
+    PPO(vec(), timesteps_per_batch=8, eval_every=16).learn(40, "run", evaluate=evaluate)
+    assert calls == [16, 32]
+    assert logged("Eval/greedy/furthest_x") == [101, 102] and logged("Eval/greedy/completion_rate") == [0.5, 0.5]
+
+
 def test_timesteps_count_frames():
     seen = []
     PPO(vec(), 4, timesteps_per_batch=8).learn(64, "run", callback=lambda a: seen.append(int(a.logger['timesteps'])))

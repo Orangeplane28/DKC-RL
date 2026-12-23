@@ -6,7 +6,7 @@ import pytest
 import experiment
 import makeenviornment
 from compare import find_pair
-from evaluate import evaluate, run_episode
+from evaluate import evaluate, periodic_eval, run_episode
 from experiment import load_config
 from myPPO import PPO
 from SB3Training import train_sb3_ppo
@@ -75,3 +75,10 @@ def test_old_checkpoints_keep_their_action_count(fake_retro):
     results = [json.loads((fake_retro / f"{name}_eval.json").read_text()) for name in ("old", "new")]
     assert [r["env"]["n_actions"] for r in results] == [7, 8]
     assert results[0]["deterministic"]["action_mix"]["RIGHT+Y+B"] == 0
+
+
+def test_periodic_eval_uses_the_run_config(fake_retro):
+    run_dir = experiment.make_run_dir(load_config(["name=r", "env.max_episode_steps=2"]))
+    scalars = periodic_eval(run_dir)(PPO(makeenviornment.make_dkc_env()))
+    assert scalars["stochastic/furthest_x"] == scalars["greedy/furthest_x_max"] == 90  # 130 with the 6000-frame limit
+    assert scalars["stochastic/completion_rate"] == scalars["greedy/completion_rate"] == 0

@@ -62,6 +62,7 @@ class PPO:
         self.target_kl = 0.02  #Target KL divergence for early stopping
         self.checkpoint_every = 500000  #Timesteps between checkpoints
         self.num_envs = 1  #emulator processes, built by make_vec_env; learn() uses env.num_envs
+        self.eval_every = 0  #Timesteps between periodic evaluations, 0 = never
         self.render = False  #render
         for param, val in hyperparameters.items():
             if not hasattr(self, param):
@@ -173,11 +174,13 @@ class PPO:
 
 
 
-    def learn(self, totalTimesteps, run_dir, callback=None):
+    def learn(self, totalTimesteps, run_dir, callback=None, evaluate=None):
+        #evaluate(agent) returns a dict of scalars, logged under Eval/ every eval_every timesteps
         self.writer = SummaryWriter(run_dir)
         timesN = self.logger['timesteps']
         iN = self.logger['iterations']  #Iterations and timesteps run so far, nonzero after a resume
         next_checkpoint = (timesN // self.checkpoint_every + 1) * self.checkpoint_every
+        next_eval = (timesN // self.eval_every + 1) * self.eval_every if evaluate and self.eval_every else float("inf")
         while timesN < totalTimesteps:
             #ALGORITHM STEP 3: collect data with actor policy
             batch_obs, batch_acts, batch_log_probs, *gae_inputs = self.rollout()
@@ -280,6 +283,10 @@ class PPO:
             if timesN >= next_checkpoint:
                 next_checkpoint += self.checkpoint_every
                 self.save(f"{run_dir}/ckpt_{timesN}.pth")
+            if timesN >= next_eval:
+                next_eval += self.eval_every
+                for tag, value in evaluate(self).items():
+                    self.writer.add_scalar(f'Eval/{tag}', value, timesN)
         self.writer.close()
 
     #methods for convenience, not too important
