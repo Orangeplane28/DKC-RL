@@ -4,6 +4,8 @@ Furthest x of any number of checkpoints next to a random policy, all measured th
   python evaluate.py runs/*/final.pth [--episodes 31] [--seed 0] [--video]
 Episode i starts with i % 31 no-ops, so 31 deterministic episodes cover every 0-30 start once.
 Custom PPO (.pth) and SB3 (.zip) both work. Writes <checkpoint>_eval.json next to each one.
+Each checkpoint is evaluated in the env and reward of the config.json next to it (the current one if there is none),
+with its own action count; the random row is measured once per distinct env.
 """
 import argparse
 import json
@@ -102,7 +104,6 @@ def periodic_eval(run_dir, episodes=10):
 
 
 def evaluate(ckpts, episodes=31, seed=0, video=False):
-    cfg = load_config()
     randoms = {}
 
     def measure(env, policy, writer=None):
@@ -112,6 +113,7 @@ def evaluate(ckpts, episodes=31, seed=0, video=False):
     print(f"furthest x over {episodes} episodes each")
     print(f"{'policy':<14} {'mean':>6} {'median':>6} {'std':>5} {'min':>5} {'max':>5} {'length':>7} {'deaths':>6} {'compl':>5}  top actions")
     for ckpt in map(Path, ckpts):
+        cfg = run_config(ckpt.parent)
         env, policy = load_policy(ckpt, lambda n: eval_env(cfg, n))
         env_cfg = {**cfg["env"], "noop_max": 0, "n_actions": int(env.action_space.n)}
         key = json.dumps([env_cfg, cfg["reward"]], sort_keys=True)

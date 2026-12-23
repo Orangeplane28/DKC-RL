@@ -82,3 +82,16 @@ def test_periodic_eval_uses_the_run_config(fake_retro):
     scalars = periodic_eval(run_dir)(PPO(makeenviornment.make_dkc_env()))
     assert scalars["stochastic/furthest_x"] == scalars["greedy/furthest_x_max"] == 90  # 130 with the 6000-frame limit
     assert scalars["stochastic/completion_rate"] == scalars["greedy/completion_rate"] == 0
+
+
+def test_each_checkpoint_gets_its_own_config(fake_retro):
+    short = experiment.make_run_dir(load_config(["name=short", "env.max_episode_steps=2", "reward.section_reward=0"]))
+    default = experiment.make_run_dir(load_config(["name=default"]))
+    for run_dir in (short, default):
+        PPO(makeenviornment.make_dkc_env()).save(run_dir / "final.pth")
+    evaluate([short / "final.pth", default / "final.pth"], episodes=2)
+    results = [json.loads((d / "final_eval.json").read_text()) for d in (short, default)]
+    assert [r["env"]["max_episode_steps"] for r in results] == [2, 6000]
+    assert [r["reward"]["section_reward"] for r in results] == [0, 6]
+    assert [r["deterministic"]["furthest_x"]["mean"] for r in results] == [90, 130]
+    assert [r["random"]["furthest_x"]["mean"] for r in results] == [90, 130]
