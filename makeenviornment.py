@@ -1,3 +1,4 @@
+from functools import partial
 import retro
 import gymnasium as gym
 from gymnasium.wrappers import FrameStackObservation as FrameStack
@@ -28,6 +29,11 @@ def make_dkc_env(
     env = TimeLimit(env, max_episode_steps=max_episode_steps)
     env = TheRewards(env, **reward)
     return env
+
+def make_vec_env(cfg):
+    #one emulator per process; same-step autoreset keeps the final obs for the truncation bootstrap
+    fns = [partial(make_dkc_env, **cfg["env"], **cfg["reward"])] * cfg["ppo"]["num_envs"]
+    return gym.vector.AsyncVectorEnv(fns, context="fork", autoreset_mode=gym.vector.AutoresetMode.SAME_STEP)
 
 if __name__ == "__main__": #only ran from this file directly, not if imported
     env = make_dkc_env()

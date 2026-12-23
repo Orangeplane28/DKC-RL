@@ -18,12 +18,11 @@ class PPO:
     def __init__(self, env, **hyperparameters):
         #intialize hyperparameters
         self._init_hyperparameters(hyperparameters)
-        #Environment:
+        #Environment: a vector env for learn(), a single env is enough for get_action()
         self.env = env
-        #frameStack(4) -> (4, 84, 84, 1)
-        self.obs_shape = env.observation_space.shape
-        #ActionDWrapper
-        self.act_dim = env.action_space.n
+        self.num_envs = getattr(env, "num_envs", 1)
+        self.obs = None  #carried over between rollouts
+        self.act_dim = getattr(env, "single_action_space", env.action_space).n
         #Initialize actor and critic networks -> input channels = 4 stacked frames
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.actor = actor(input_channels=4, action_dim=self.act_dim).to(self.device)
@@ -39,7 +38,7 @@ class PPO:
             'timesteps': 0,
             'iterations': 0,
             'batch_lens': [],
-            'batch_rews': [],
+            'batch_rets': [],
             'batch_best_x': [],
             'reward_parts': Counter(),
         }
@@ -57,6 +56,7 @@ class PPO:
         self.max_grad_norm = 0.5  #Gradient clipping
         self.target_kl = 0.02  #Target KL divergence for early stopping
         self.checkpoint_every = 500000  #Timesteps between checkpoints
+        self.num_envs = 1  #emulator processes, built by make_vec_env; learn() uses env.num_envs
         self.render = False  #render
         for param, val in hyperparameters.items():
             if not hasattr(self, param):
@@ -101,104 +101,70 @@ class PPO:
 
         return V, log_probs, dist.entropy() #entropy = how unpredictable
 
+    @torch.no_grad()
     def rollout(self):
-        #Batch data
-        batch_obs = []             # b_observations
-        batch_acts = []            # b_actions
-        batch_log_probs = []       # logarithm of probabilities for easier calculation
-        batch_rews = []            # b_rewards (imediate action)
-        batch_lens = []            # episodic lengths in batch
-        batch_dones = []            #Done
-        batch_vals = []             #GAE value estiamte
-        batch_bootstrap_vals = []   #V(final obs) if truncated, 0 if terminated
-        batch_best_x = []           #furthest x per episode
-        reward_parts = Counter()    #summed over the batch
-        # Rewards this episode
-        ep_rews = []
-        ep_vals = []
-        ep_dones = []
-        # Number of timesteps run so far this batch
-        t = 0
-        while t < self.timesteps_per_batch: #ALGORITHM STEP 2: for k do ...
-            ep_rews = []
-            ep_vals = []
-            ep_dones = []
+        #timesteps_per_batch agent steps across all envs; unfinished episodes carry over to the next rollout
+        T, N = self.timesteps_per_batch // self.num_envs, self.num_envs
+        batch_obs = torch.zeros((T, N, 4, 84, 84), dtype=torch.uint8, device=self.device)  #uint8, a float batch is 4x bigger
+        batch_acts = torch.zeros((T, N), dtype=torch.long, device=self.device)
+        batch_log_probs, batch_vals, batch_rews, batch_final_vals = torch.zeros((4, T, N), device=self.device)
+        batch_terms, batch_truncs = torch.zeros((2, T, N), dtype=torch.bool, device=self.device)
+        batch_lens, batch_rets, batch_best_x = [], [], []  #episodes finished in this batch
+        reward_parts = Counter()
+        if self.obs is None:
+            self.obs, _ = self.env.reset()
+            self.ep_lens, self.ep_rets, self.ep_parts = np.zeros(N, int), np.zeros(N), [Counter() for _ in range(N)]
 
-            obs, _ = self.env.reset()
-            done = False
+        for t in range(T): #ALGORITHM STEP 2-3: collect data by running the policy
+            if self.render:
+                self.env.render()
+            obs = self._process_observation(self.obs)
+            dist = Categorical(logits=self.actor(obs))
+            action = dist.sample()
+            batch_obs[t] = torch.as_tensor(self.obs.squeeze(-1), device=self.device)
+            batch_acts[t], batch_log_probs[t] = action, dist.log_prob(action)
+            batch_vals[t] = self.critic(obs).flatten()
 
-            while not done: #episode length is capped by TimeLimit in make_dkc_env
-                if self.render:
-                    self.env.render()
-
-                #ALGORITHM STEP 3: collect set of data by running policy
-                #Increment timesteps ran
-                t += 1
-
-                #observation and step
-                batch_obs.append(obs)
-                with torch.no_grad():
-                    action, log_prob = self.get_action(obs)
-                    val = self.critic(self._process_observation(obs))
-                obs, rew, terminated, truncated, info = self.env.step(action)
-                done = terminated or truncated
-
-                #collect info
-                ep_rews.append(rew)
-                ep_vals.append(val.flatten().item())
-                ep_dones.append(done)
-                reward_parts.update(info["reward_parts"])
-
-                batch_acts.append(action)
-                batch_log_probs.append(log_prob)
-
-            with torch.no_grad():
-                batch_bootstrap_vals.append(self.critic(self._process_observation(obs)).flatten().item() if (truncated and not terminated) else 0.0)
-
-            #episodic length and rewards
-            batch_lens.append(len(ep_rews))
-            batch_rews.append(ep_rews)
-            batch_vals.append(ep_vals)
-            batch_dones.append(ep_dones)
-            batch_best_x.append(info["best_x"])
-
-        # data as tensors
-        batch_obs = torch.as_tensor(np.array(batch_obs).squeeze(-1), device=self.device)  #uint8, a float batch is 4x bigger
-        batch_acts = torch.tensor(batch_acts, device=self.device)
-        batch_log_probs = torch.cat(batch_log_probs)
+            self.obs, rew, terminated, truncated, info = self.env.step(action.cpu().numpy())
+            batch_rews[t] = torch.as_tensor(rew, device=self.device)
+            batch_terms[t] = torch.as_tensor(terminated, device=self.device)
+            batch_truncs[t] = torch.as_tensor(truncated, device=self.device)
+            self.ep_lens += 1
+            self.ep_rets += rew
+            for i in range(N):
+                #autoreset has already replaced the obs and info of a finished env; its last step is in final_*
+                done = terminated[i] or truncated[i]
+                step_info = info["final_info"] if done else info
+                self.ep_parts[i].update({k: v[i] for k, v in step_info["reward_parts"].items()})
+                if truncated[i] and not terminated[i]:
+                    batch_final_vals[t, i] = self.critic(self._process_observation(info["final_obs"][i])).item()
+                if done:
+                    batch_lens.append(self.ep_lens[i])
+                    batch_rets.append(self.ep_rets[i])
+                    batch_best_x.append(step_info["best_x"][i])
+                    reward_parts.update(self.ep_parts[i])
+                    self.ep_lens[i], self.ep_rets[i], self.ep_parts[i] = 0, 0.0, Counter()
+        last_vals = self.critic(self._process_observation(self.obs)).flatten()  #bootstrap at the batch edge
 
         self.logger['batch_lens'] = batch_lens
-        self.logger['batch_rews'] = batch_rews
+        self.logger['batch_rets'] = batch_rets
         self.logger['batch_best_x'] = batch_best_x
         self.logger['reward_parts'] = reward_parts
 
-        return batch_obs, batch_acts, batch_log_probs, batch_lens, batch_rews, batch_vals, batch_dones, batch_bootstrap_vals
+        return batch_obs, batch_acts, batch_log_probs, batch_rews, batch_vals, batch_terms, batch_truncs, batch_final_vals, last_vals
 
-
-
-    def calculate_gae(self, rewards, values, dones, bootstrap_vals):
-        #GAE will consider immediate and loing term potential rewards, and find balance for optimal action
-        batch_advantages = []
-        for ep_rews, ep_vals, ep_dones, bootstrap_val in zip(rewards, values, dones, bootstrap_vals):
-            advantages = []
-            last_advantage = 0
-
-            for t in reversed(range(len(ep_rews))):
-                if t + 1 < len(ep_rews):
-                    #TD Residue, how surprising is next state value according to current V
-                    delta = ep_rews[t] + self.gamma * ep_vals[t+1] * (1 - ep_dones[t]) - ep_vals[t]
-                else:
-                    delta = ep_rews[t] + self.gamma * bootstrap_val - ep_vals[t]
-                #GAE=
-                advantage = delta + self.gamma * self.lam * (1 - ep_dones[t]) * last_advantage
-                last_advantage = advantage
-                advantages.insert(0, advantage)
-
-            batch_advantages.extend(advantages)
-
-        batch_advantages = torch.tensor(batch_advantages, dtype=torch.float, device=self.device)
-        batch_vals = torch.tensor([v for ep_vals in values for v in ep_vals], dtype=torch.float, device=self.device)
-        return batch_advantages, batch_advantages + batch_vals
+    def calculate_gae(self, rews, vals, terms, truncs, final_vals, last_vals):
+        #all (T, N); a truncated step bootstraps from V(final obs), a terminated one from 0, the batch edge from last_vals
+        advantages = torch.zeros_like(rews)
+        last_advantage = 0
+        for t in reversed(range(len(rews))):
+            next_vals = vals[t + 1] if t + 1 < len(rews) else last_vals
+            next_vals = torch.where(truncs[t], final_vals[t], next_vals) * ~terms[t]
+            #TD Residue, how surprising is next state value according to current V
+            delta = rews[t] + self.gamma * next_vals - vals[t]
+            last_advantage = delta + self.gamma * self.lam * ~(terms[t] | truncs[t]) * last_advantage
+            advantages[t] = last_advantage
+        return advantages.flatten(), (advantages + vals).flatten()
 
 
 
@@ -209,17 +175,18 @@ class PPO:
         next_checkpoint = self.checkpoint_every
         while timesN < totalTimesteps:
             #ALGORITHM STEP 3: collect data with actor policy
-            batch_obs, batch_acts, batch_log_probs, batch_lens, batch_rews, batch_vals, batch_dones, batch_bootstrap_vals = self.rollout()
+            batch_obs, batch_acts, batch_log_probs, *gae_inputs = self.rollout()
+            batch_obs, batch_acts, batch_log_probs = batch_obs.flatten(0, 1), batch_acts.flatten(), batch_log_probs.flatten()
 
             #number of timesteps this batch
-            timesN += np.sum(batch_lens)
+            timesN += batch_acts.numel()
             iN += 1
             #logger
             self.logger['timesteps'] = timesN
             self.logger['iterations'] = iN
 
             #ALGORITHM STEP 4 and 5: calculate advantage function and returns
-            Ak, batch_retn = self.calculate_gae(batch_rews, batch_vals, batch_dones, batch_bootstrap_vals)
+            Ak, batch_retn = self.calculate_gae(*gae_inputs)
             explained_var = 1 - Ak.var() / batch_retn.var()  #Ak = returns - V
             #normalize for the policy loss only, the critic regresses on raw returns
             Ak = (Ak - Ak.mean()) / (Ak.std() + 1e-10)
@@ -297,7 +264,6 @@ class PPO:
 
                 if approx_kl > self.target_kl:
                     break
-            torch.cuda.empty_cache()  #batch sizes vary, so cached blocks pile up to several GB
             self.writer.add_scalar('Loss/explained_variance', explained_var.item(), timesN)
             self.writer.add_scalar('Loss/clip_fraction', np.mean(clip_fracs), timesN)
             #progress
@@ -305,7 +271,7 @@ class PPO:
             if callback:
                 callback(self)
 
-            #batch sizes are uneven, so timesN never lands exactly on the interval
+            #timesN moves in whole batches, so it rarely lands exactly on the interval
             if timesN >= next_checkpoint:
                 next_checkpoint += self.checkpoint_every
                 self.save(f"{run_dir}/ckpt_{timesN}.pth")
@@ -316,22 +282,17 @@ class PPO:
         """Print training summary"""
         delta_t = self.logger['timesteps']
         i_so_far = self.logger['iterations']
+        print(f"Iteration {i_so_far}, timesteps {delta_t:,}, {len(self.logger['batch_lens'])} episodes finished")
+        self.writer.add_scalar('Train/iterations', i_so_far, delta_t)
+        if not self.logger['batch_lens']: #long episodes can span several batches
+            return
         avg_ep_lens = np.mean(self.logger['batch_lens'])
-        avg_ep_rews = np.mean([np.sum(ep_rews) for ep_rews in self.logger['batch_rews']])
-
-        print(f"\n{'='*60}")
-        print(f"Iteration {i_so_far}")
-        print(f"{'='*60}")
-        print(f"Average Episodic Length: {avg_ep_lens:.2f}")
-        print(f"Average Episodic Return: {avg_ep_rews:.2f}")
-        print(f"Furthest x: {max(self.logger['batch_best_x'])}")
-        print(f"Timesteps So Far: {delta_t:,}")
-        print(f"{'='*60}\n")
+        avg_ep_rews = np.mean(self.logger['batch_rets'])
+        print(f"Average Episodic Length: {avg_ep_lens:.2f}, Return: {avg_ep_rews:.2f}, Furthest x: {max(self.logger['batch_best_x'])}")
 
         #IMPORTANT: to save logs in tenserflow
         self.writer.add_scalar('Train/avg_episode_reward', avg_ep_rews, delta_t)
         self.writer.add_scalar('Train/avg_episode_length', avg_ep_lens, delta_t)
-        self.writer.add_scalar('Train/iterations', i_so_far, delta_t)
         self.writer.add_scalar('Train/furthest_x_max', max(self.logger['batch_best_x']), delta_t)
         self.writer.add_scalar('Train/furthest_x_mean', np.mean(self.logger['batch_best_x']), delta_t)
         for part, rew in self.logger['reward_parts'].items(): #per episode, sums to avg_episode_reward

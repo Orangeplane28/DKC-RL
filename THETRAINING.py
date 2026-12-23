@@ -7,12 +7,12 @@ Watch with:  tensorboard --logdir runs
 import sys
 
 from experiment import load_config, make_run_dir, seed_all
-from makeenviornment import make_dkc_env
+from makeenviornment import make_vec_env
 from myPPO import PPO
 
 
 def train_custom_ppo(cfg):
-    env = make_dkc_env(**cfg["env"], **cfg["reward"])
+    env = make_vec_env(cfg)
     seed_all(cfg["seed"], env)
     agent = PPO(env, **cfg["ppo"])
     run_dir = make_run_dir(cfg)

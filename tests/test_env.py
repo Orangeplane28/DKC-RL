@@ -5,6 +5,7 @@ from gymnasium import spaces
 
 import makeenviornment
 from ActionDWrapper import ActionDWrapper
+from experiment import load_config
 from TheRewards import TheRewards
 
 BUTTONS = ['B', 'Y', 'SELECT', 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'A', 'X', 'L', 'R']
@@ -162,6 +163,18 @@ def test_side_room_holds_x():
     assert [i["x"] for i in infos] == [100, 100, 100, 120]
     assert [i["reward_parts"]["section"] for i in infos] == [0, 0, 0, 6]
     assert not any(i["completed"] for i in infos)
+
+
+def test_vec_env_autoresets_and_keeps_the_final_obs(monkeypatch):
+    monkeypatch.setattr(makeenviornment.retro, "make", lambda **kw: FakeRetro(xs=[54, 54, 81]))  # forked workers see it
+    env = makeenviornment.make_vec_env(load_config(["ppo.num_envs=2", "env.max_episode_steps=3"]))
+    env.reset(seed=0)
+    rewards = [env.step(np.array([1, 1]))[1] for _ in range(2)]
+    obs, reward, terminated, truncated, info = env.step(np.array([1, 1]))
+    env.close()
+    assert obs.shape == (2, 4, 84, 84, 1) and truncated.all() and not terminated.any()
+    assert info["final_obs"][1].shape == (4, 84, 84, 1) and list(info["final_info"]["best_x"]) == [81, 81]
+    assert np.concatenate(rewards + [reward]) == pytest.approx([-0.05, -0.05, 5.95, 5.95, -0.05, -0.05])
 
 
 def test_section_reward_is_configurable(monkeypatch):

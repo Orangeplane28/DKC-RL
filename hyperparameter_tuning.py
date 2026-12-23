@@ -9,7 +9,7 @@ from ray.tune import Tuner, TuneConfig
 from ray.tune.search.optuna import OptunaSearch
 from ray.tune.schedulers import ASHAScheduler
 from experiment import load_config, seed_all
-from makeenviornment import make_dkc_env
+from makeenviornment import make_vec_env
 from myPPO import PPO
 import json
 
@@ -18,13 +18,14 @@ TRIAL_STEPS = 100000
 def train_tune(config):
     """Training function for Ray Tune"""
     cfg = load_config()
-    env = make_dkc_env(**cfg["env"], **cfg["reward"])
+    env = make_vec_env(cfg)
     seed_all(cfg["seed"], env)
     agent = PPO(env, **{**cfg["ppo"], **config})
-    
+
     def report(agent):
-        # Calculate metrics from logger
-        avg_ep_rews = sum([sum(ep_rews) for ep_rews in agent.logger['batch_rews']]) / len(agent.logger['batch_rews'])
+        if not agent.logger['batch_lens']: #no episode finished in this batch
+            return
+        avg_ep_rews = sum(agent.logger['batch_rets']) / len(agent.logger['batch_rets'])
         avg_ep_lens = sum(agent.logger['batch_lens']) / len(agent.logger['batch_lens'])
         
         #Report metrics to Ray Tune - newer API uses dict

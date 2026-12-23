@@ -8,7 +8,7 @@ from experiment import load_config, make_run_dir, seed_all
 from myPPO import PPO
 from TheRewards import TheRewards
 from test_env import FakeRetro
-from test_ppo import FakeEnv
+from test_ppo import FakeEnv, vec
 
 
 def test_config_matches_the_code():
@@ -35,7 +35,7 @@ def test_run_dir_records_config_and_commit(tmp_path, monkeypatch):
 
 def test_same_seed_same_weights(tmp_path):
     def train(seed):
-        env = FakeEnv()
+        env = vec()
         seed_all(seed, env)
         agent = PPO(env, timesteps_per_batch=8)
         agent.learn(16, tmp_path / str(seed))
