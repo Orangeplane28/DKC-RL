@@ -1,0 +1,1298 @@
+{
+  "seed": 0,
+  "env": {
+    "state": "1Player.CongoJungle.JungleHijinks.Level1",
+    "max_episode_steps": 3000
+  },
+  "reward": {
+    "score_w": 10.0,
+    "death_penalty": -150.0,
+    "backwards_penalty": -0.5,
+    "time_penalty": -0.05,
+    "idle_threshold": 180,
+    "idle_penalty": -0.05,
+    "section_px": 40,
+    "section_reward": 6.0
+  },
+  "random": {
+    "furthest_x": {
+      "mean": 1440.3870967741937,
+      "median": 1420.0,
+      "std": 518.9302692555482,
+      "min": 401,
+      "max": 2753
+    },
+    "length": 1887.7096774193549,
+    "return": -80.29838709677382,
+    "deaths": 27,
+    "completions": 0,
+    "action_mix": {
+      "noop": 0.1434698728769766,
+      "RIGHT": 0.14083439556275193,
+      "LEFT": 0.1438832810831295,
+      "B": 0.14427946394735935,
+      "RIGHT+B": 0.14340097150928446,
+      "Y": 0.14334929548351535,
+      "RIGHT+Y": 0.14078271953698282
+    },
+    "episodes": [
+      {
+        "noops": 0,
+        "furthest_x": 1282,
+        "length": 1499,
+        "return": -103.74999999999967,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "Y": 226,
+          "RIGHT+B": 221,
+          "B": 205,
+          "RIGHT": 206,
+          "LEFT": 220,
+          "noop": 193,
+          "RIGHT+Y": 228
+        }
+      },
+      {
+        "noops": 1,
+        "furthest_x": 2753,
+        "length": 3000,
+        "return": 249.60000000000173,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "RIGHT": 406,
+          "Y": 400,
+          "LEFT": 420,
+          "RIGHT+Y": 441,
+          "noop": 474,
+          "B": 437,
+          "RIGHT+B": 421
+        }
+      },
+      {
+        "noops": 2,
+        "furthest_x": 1277,
+        "length": 1614,
+        "return": -127.8,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "noop": 238,
+          "RIGHT+B": 234,
+          "Y": 226,
+          "RIGHT+Y": 217,
+          "LEFT": 226,
+          "RIGHT": 231,
+          "B": 240
+        }
+      },
+      {
+        "noops": 3,
+        "furthest_x": 1256,
+        "length": 1760,
+        "return": -160.15000000000038,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "RIGHT+B": 266,
+          "Y": 251,
+          "B": 239,
+          "RIGHT+Y": 230,
+          "RIGHT": 245,
+          "LEFT": 263,
+          "noop": 263
+        }
+      },
+      {
+        "noops": 4,
+        "furthest_x": 401,
+        "length": 442,
+        "return": -117.99999999999973,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "RIGHT+Y": 59,
+          "RIGHT": 63,
+          "RIGHT+B": 73,
+          "Y": 65,
+          "LEFT": 64,
+          "B": 67,
+          "noop": 47
+        }
+      },
+      {
+        "noops": 5,
+        "furthest_x": 1260,
+        "length": 1432,
+        "return": -100.64999999999935,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "RIGHT+Y": 225,
+          "RIGHT": 201,
+          "Y": 214,
+          "noop": 206,
+          "RIGHT+B": 215,
+          "LEFT": 186,
+          "B": 180
+        }
+      },
+      {
+        "noops": 6,
+        "furthest_x": 1844,
+        "length": 2582,
+        "return": -125.49999999999915,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "noop": 383,
+          "B": 364,
+          "RIGHT+B": 391,
+          "Y": 357,
+          "LEFT": 379,
+          "RIGHT+Y": 362,
+          "RIGHT": 340
+        }
+      },
+      {
+        "noops": 7,
+        "furthest_x": 1789,
+        "length": 2323,
+        "return": 4.299999999997851,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "LEFT": 342,
+          "RIGHT+B": 321,
+          "RIGHT+Y": 313,
+          "RIGHT": 372,
+          "Y": 337,
+          "noop": 322,
+          "B": 309
+        }
+      },
+      {
+        "noops": 8,
+        "furthest_x": 1781,
+        "length": 2479,
+        "return": -120.54999999999683,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "RIGHT": 364,
+          "RIGHT+Y": 361,
+          "B": 367,
+          "LEFT": 341,
+          "noop": 348,
+          "RIGHT+B": 360,
+          "Y": 330
+        }
+      },
+      {
+        "noops": 9,
+        "furthest_x": 1407,
+        "length": 1671,
+        "return": -70.14999999999927,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "RIGHT+B": 249,
+          "noop": 248,
+          "RIGHT+Y": 241,
+          "RIGHT": 227,
+          "B": 252,
+          "Y": 231,
+          "LEFT": 214
+        }
+      },
+      {
+        "noops": 10,
+        "furthest_x": 1704,
+        "length": 2301,
+        "return": -112.9999999999999,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "B": 348,
+          "RIGHT": 341,
+          "noop": 313,
+          "LEFT": 355,
+          "Y": 345,
+          "RIGHT+B": 288,
+          "RIGHT+Y": 301
+        }
+      },
+      {
+        "noops": 11,
+        "furthest_x": 1426,
+        "length": 1781,
+        "return": -65.65000000000026,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "B": 268,
+          "Y": 248,
+          "noop": 274,
+          "RIGHT+B": 252,
+          "RIGHT": 225,
+          "LEFT": 254,
+          "RIGHT+Y": 249
+        }
+      },
+      {
+        "noops": 12,
+        "furthest_x": 1294,
+        "length": 1670,
+        "return": -141.0500000000005,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "RIGHT+Y": 240,
+          "Y": 236,
+          "RIGHT+B": 214,
+          "noop": 239,
+          "LEFT": 254,
+          "RIGHT": 242,
+          "B": 233
+        }
+      },
+      {
+        "noops": 13,
+        "furthest_x": 404,
+        "length": 443,
+        "return": -115.34999999999967,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "noop": 57,
+          "RIGHT": 53,
+          "LEFT": 62,
+          "RIGHT+Y": 59,
+          "RIGHT+B": 64,
+          "Y": 72,
+          "B": 63
+        }
+      },
+      {
+        "noops": 14,
+        "furthest_x": 2007,
+        "length": 3000,
+        "return": 80.35000000000375,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "RIGHT+Y": 412,
+          "RIGHT": 435,
+          "LEFT": 411,
+          "RIGHT+B": 444,
+          "B": 457,
+          "noop": 415,
+          "Y": 412
+        }
+      },
+      {
+        "noops": 15,
+        "furthest_x": 1407,
+        "length": 1816,
+        "return": -110.19999999999935,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "RIGHT+Y": 258,
+          "RIGHT": 221,
+          "Y": 252,
+          "noop": 264,
+          "RIGHT+B": 269,
+          "B": 263,
+          "LEFT": 274
+        }
+      },
+      {
+        "noops": 16,
+        "furthest_x": 2250,
+        "length": 3000,
+        "return": 35.050000000002356,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "Y": 414,
+          "RIGHT+B": 451,
+          "LEFT": 391,
+          "RIGHT": 432,
+          "RIGHT+Y": 415,
+          "B": 448,
+          "noop": 433
+        }
+      },
+      {
+        "noops": 17,
+        "furthest_x": 402,
+        "length": 386,
+        "return": -105.29999999999961,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "LEFT": 52,
+          "RIGHT": 54,
+          "RIGHT+Y": 55,
+          "B": 42,
+          "noop": 50,
+          "Y": 67,
+          "RIGHT+B": 49
+        }
+      },
+      {
+        "noops": 18,
+        "furthest_x": 403,
+        "length": 470,
+        "return": -116.49999999999976,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "RIGHT+B": 64,
+          "Y": 62,
+          "noop": 68,
+          "RIGHT+Y": 67,
+          "B": 78,
+          "RIGHT": 51,
+          "LEFT": 62
+        }
+      },
+      {
+        "noops": 19,
+        "furthest_x": 1433,
+        "length": 1813,
+        "return": -100.69999999999979,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "RIGHT": 287,
+          "B": 258,
+          "LEFT": 250,
+          "noop": 271,
+          "RIGHT+Y": 224,
+          "RIGHT+B": 241,
+          "Y": 263
+        }
+      },
+      {
+        "noops": 20,
+        "furthest_x": 1869,
+        "length": 3000,
+        "return": -47.20000000000039,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "RIGHT+Y": 410,
+          "noop": 417,
+          "B": 428,
+          "Y": 445,
+          "RIGHT": 414,
+          "LEFT": 436,
+          "RIGHT+B": 430
+        }
+      },
+      {
+        "noops": 21,
+        "furthest_x": 1260,
+        "length": 1550,
+        "return": -123.69999999999982,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "RIGHT+Y": 217,
+          "B": 221,
+          "RIGHT+B": 226,
+          "RIGHT": 203,
+          "LEFT": 226,
+          "noop": 208,
+          "Y": 228
+        }
+      },
+      {
+        "noops": 22,
+        "furthest_x": 1305,
+        "length": 1605,
+        "return": -115.69999999999987,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "RIGHT+Y": 225,
+          "RIGHT+B": 223,
+          "RIGHT": 215,
+          "Y": 245,
+          "B": 235,
+          "noop": 223,
+          "LEFT": 217
+        }
+      },
+      {
+        "noops": 23,
+        "furthest_x": 1268,
+        "length": 1593,
+        "return": -126.6999999999995,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "RIGHT": 227,
+          "RIGHT+Y": 230,
+          "Y": 214,
+          "RIGHT+B": 215,
+          "noop": 230,
+          "B": 228,
+          "LEFT": 226
+        }
+      },
+      {
+        "noops": 24,
+        "furthest_x": 1273,
+        "length": 1555,
+        "return": -121.49999999999997,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "Y": 197,
+          "RIGHT+Y": 212,
+          "LEFT": 227,
+          "noop": 217,
+          "RIGHT": 231,
+          "B": 227,
+          "RIGHT+B": 220
+        }
+      },
+      {
+        "noops": 25,
+        "furthest_x": 1703,
+        "length": 2260,
+        "return": 2.549999999997283,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "B": 315,
+          "RIGHT+Y": 305,
+          "LEFT": 336,
+          "RIGHT": 305,
+          "Y": 341,
+          "RIGHT+B": 311,
+          "noop": 322
+        }
+      },
+      {
+        "noops": 26,
+        "furthest_x": 1813,
+        "length": 2930,
+        "return": -199.70000000000095,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "Y": 412,
+          "B": 401,
+          "RIGHT+B": 410,
+          "LEFT": 449,
+          "RIGHT": 410,
+          "noop": 405,
+          "RIGHT+Y": 417
+        }
+      },
+      {
+        "noops": 27,
+        "furthest_x": 1840,
+        "length": 2791,
+        "return": -58.199999999999136,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "noop": 399,
+          "RIGHT+B": 401,
+          "B": 377,
+          "LEFT": 403,
+          "Y": 415,
+          "RIGHT+Y": 380,
+          "RIGHT": 389
+        }
+      },
+      {
+        "noops": 28,
+        "furthest_x": 1420,
+        "length": 1779,
+        "return": -103.14999999999995,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "RIGHT+Y": 265,
+          "RIGHT": 238,
+          "Y": 253,
+          "RIGHT+B": 259,
+          "LEFT": 259,
+          "noop": 239,
+          "B": 238
+        }
+      },
+      {
+        "noops": 29,
+        "furthest_x": 1699,
+        "length": 2272,
+        "return": -95.99999999999949,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "noop": 310,
+          "RIGHT+B": 305,
+          "RIGHT+Y": 317,
+          "Y": 326,
+          "LEFT": 331,
+          "B": 348,
+          "RIGHT": 306
+        }
+      },
+      {
+        "noops": 30,
+        "furthest_x": 1422,
+        "length": 1702,
+        "return": -74.94999999999955,
+        "died": true,
+        "completed": false,
+        "actions": {
+          "noop": 253,
+          "RIGHT": 242,
+          "LEFT": 223,
+          "RIGHT+B": 238,
+          "Y": 238,
+          "B": 240,
+          "RIGHT+Y": 238
+        }
+      }
+    ]
+  },
+  "stochastic": {
+    "furthest_x": {
+      "mean": 141.0,
+      "median": 141.0,
+      "std": 0.0,
+      "min": 141,
+      "max": 141
+    },
+    "length": 3000.0,
+    "return": -273.0499999999937,
+    "deaths": 0,
+    "completions": 0,
+    "action_mix": {
+      "noop": 0.0,
+      "RIGHT": 0.0,
+      "LEFT": 0.0,
+      "B": 1.0,
+      "RIGHT+B": 0.0,
+      "Y": 0.0,
+      "RIGHT+Y": 0.0
+    },
+    "episodes": [
+      {
+        "noops": 0,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 3000
+        }
+      },
+      {
+        "noops": 1,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2999
+        }
+      },
+      {
+        "noops": 2,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2998
+        }
+      },
+      {
+        "noops": 3,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2997
+        }
+      },
+      {
+        "noops": 4,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2996
+        }
+      },
+      {
+        "noops": 5,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2995
+        }
+      },
+      {
+        "noops": 6,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2994
+        }
+      },
+      {
+        "noops": 7,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2993
+        }
+      },
+      {
+        "noops": 8,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2992
+        }
+      },
+      {
+        "noops": 9,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2991
+        }
+      },
+      {
+        "noops": 10,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2990
+        }
+      },
+      {
+        "noops": 11,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2989
+        }
+      },
+      {
+        "noops": 12,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2988
+        }
+      },
+      {
+        "noops": 13,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2987
+        }
+      },
+      {
+        "noops": 14,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2986
+        }
+      },
+      {
+        "noops": 15,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2985
+        }
+      },
+      {
+        "noops": 16,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2984
+        }
+      },
+      {
+        "noops": 17,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2983
+        }
+      },
+      {
+        "noops": 18,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2982
+        }
+      },
+      {
+        "noops": 19,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2981
+        }
+      },
+      {
+        "noops": 20,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2980
+        }
+      },
+      {
+        "noops": 21,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2979
+        }
+      },
+      {
+        "noops": 22,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2978
+        }
+      },
+      {
+        "noops": 23,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2977
+        }
+      },
+      {
+        "noops": 24,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2976
+        }
+      },
+      {
+        "noops": 25,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2975
+        }
+      },
+      {
+        "noops": 26,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2974
+        }
+      },
+      {
+        "noops": 27,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2973
+        }
+      },
+      {
+        "noops": 28,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2972
+        }
+      },
+      {
+        "noops": 29,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2971
+        }
+      },
+      {
+        "noops": 30,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2970
+        }
+      }
+    ]
+  },
+  "deterministic": {
+    "furthest_x": {
+      "mean": 141.0,
+      "median": 141.0,
+      "std": 0.0,
+      "min": 141,
+      "max": 141
+    },
+    "length": 3000.0,
+    "return": -273.0499999999937,
+    "deaths": 0,
+    "completions": 0,
+    "action_mix": {
+      "noop": 0.0,
+      "RIGHT": 0.0,
+      "LEFT": 0.0,
+      "B": 1.0,
+      "RIGHT+B": 0.0,
+      "Y": 0.0,
+      "RIGHT+Y": 0.0
+    },
+    "episodes": [
+      {
+        "noops": 0,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 3000
+        }
+      },
+      {
+        "noops": 1,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2999
+        }
+      },
+      {
+        "noops": 2,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2998
+        }
+      },
+      {
+        "noops": 3,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2997
+        }
+      },
+      {
+        "noops": 4,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2996
+        }
+      },
+      {
+        "noops": 5,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2995
+        }
+      },
+      {
+        "noops": 6,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2994
+        }
+      },
+      {
+        "noops": 7,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2993
+        }
+      },
+      {
+        "noops": 8,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2992
+        }
+      },
+      {
+        "noops": 9,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2991
+        }
+      },
+      {
+        "noops": 10,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2990
+        }
+      },
+      {
+        "noops": 11,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2989
+        }
+      },
+      {
+        "noops": 12,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2988
+        }
+      },
+      {
+        "noops": 13,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2987
+        }
+      },
+      {
+        "noops": 14,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2986
+        }
+      },
+      {
+        "noops": 15,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2985
+        }
+      },
+      {
+        "noops": 16,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2984
+        }
+      },
+      {
+        "noops": 17,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2983
+        }
+      },
+      {
+        "noops": 18,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2982
+        }
+      },
+      {
+        "noops": 19,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2981
+        }
+      },
+      {
+        "noops": 20,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2980
+        }
+      },
+      {
+        "noops": 21,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2979
+        }
+      },
+      {
+        "noops": 22,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2978
+        }
+      },
+      {
+        "noops": 23,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2977
+        }
+      },
+      {
+        "noops": 24,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2976
+        }
+      },
+      {
+        "noops": 25,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2975
+        }
+      },
+      {
+        "noops": 26,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2974
+        }
+      },
+      {
+        "noops": 27,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2973
+        }
+      },
+      {
+        "noops": 28,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2972
+        }
+      },
+      {
+        "noops": 29,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2971
+        }
+      },
+      {
+        "noops": 30,
+        "furthest_x": 141,
+        "length": 3000,
+        "return": -273.0499999999937,
+        "died": false,
+        "completed": false,
+        "actions": {
+          "B": 2970
+        }
+      }
+    ]
+  }
+}
