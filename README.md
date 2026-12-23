@@ -8,6 +8,7 @@ Short cuts from the Phase 5 evaluation episodes (`media/`, 2x speed except the f
 - [base_s2_collapse.mp4](media/base_s2_collapse.mp4): a baseline seed whose policy collapsed to holding B. After the automatic walk-in it stands still until the 3000-step limit and never dies.
 - [sect_s2_stall.mp4](media/sect_s2_stall.mp4): the deterministic section-reward policy runs right, gets stuck at a ledge until a Kremling hits DK, then Diddy stalls at the next ledge (x 3714) because it never jumps there.
 - [sect_s0_completion.mp4](media/sect_s0_completion.mp4): a sampled section-reward episode (no-op start 18, replayed from `routes/sect_s0_stoch_noop18.npy`) where Diddy gets past that staircase and reaches the exit.
+- [sect_s1_full.mp4](media/sect_s1_full.mp4): a whole deterministic section-reward episode (sect_s1, no-op start 0), normal speed. It reaches the same ledge (x 3714), loses DK there, and Diddy holds RIGHT until the next Kremling ends the episode at step 1965.
 
 ## Setup
 
