@@ -95,3 +95,14 @@ def test_each_checkpoint_gets_its_own_config(fake_retro):
     assert [r["reward"]["section_reward"] for r in results] == [0, 6]
     assert [r["deterministic"]["furthest_x"]["mean"] for r in results] == [90, 130]
     assert [r["random"]["furthest_x"]["mean"] for r in results] == [90, 130]
+
+
+def test_eval_and_training_noops_are_both_agent_steps(monkeypatch):
+    fake = FakeRetro(xs=XS)
+    monkeypatch.setattr(makeenviornment.retro, "make", lambda **kw: fake)
+    env = makeenviornment.make_dkc_env(frame_skip=4, max_episode_steps=12)
+    ep = run_episode(env, lambda obs: 1, noops=3)
+    assert (fake.t, ep["length"], ep["actions"]) == (12, 3, {})  # 3 no-ops = 12 frames, the whole episode
+    env = makeenviornment.make_dkc_env(frame_skip=4, noop_max=30)
+    env.reset(seed=0)
+    assert fake.t % 4 == 0 and 0 < fake.t <= 120

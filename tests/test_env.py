@@ -216,7 +216,7 @@ def test_no_noops_by_default(monkeypatch):
 
 def test_vec_env_autoresets_and_keeps_the_final_obs(monkeypatch):
     monkeypatch.setattr(makeenviornment.retro, "make", lambda **kw: FakeRetro(xs=[54, 54, 81]))  # forked workers see it
-    env = makeenviornment.make_vec_env(load_config(["ppo.num_envs=2", "env.max_episode_steps=3"]))
+    env = makeenviornment.make_vec_env(load_config(["ppo.num_envs=2", "env.max_episode_steps=3", "env.frame_skip=1", "env.noop_max=0"]))
     env.reset(seed=0)
     rewards = [env.step(np.array([1, 1]))[1] for _ in range(2)]
     obs, reward, terminated, truncated, info = env.step(np.array([1, 1]))
