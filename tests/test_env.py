@@ -62,10 +62,17 @@ def test_dkc_env_pipeline(monkeypatch):
 
 
 @pytest.mark.parametrize("action, pressed", enumerate(
-    [set(), {"RIGHT"}, {"LEFT"}, {"B"}, {"RIGHT", "B"}, {"Y"}, {"RIGHT", "Y"}]))
+    [set(), {"RIGHT"}, {"LEFT"}, {"B"}, {"RIGHT", "B"}, {"Y"}, {"RIGHT", "Y"}, {"RIGHT", "Y", "B"}]))
 def test_action_mapping(action, pressed):
     out = ActionDWrapper(FakeRetro()).action(action)
     assert {b for b, on in zip(BUTTONS, out) if on} == pressed
+
+
+def test_old_action_set():
+    env = ActionDWrapper(FakeRetro(), n_actions=7)
+    assert env.action_space.n == 7 and ActionDWrapper(FakeRetro()).action_space.n == 8
+    with pytest.raises(IndexError):
+        env.action(7)
 
 
 def run(env, actions):

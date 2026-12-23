@@ -65,3 +65,13 @@ def test_custom_and_sb3_get_the_same_protocol(fake_retro):
         for mode in ("random", "stochastic", "deterministic"):
             assert [ep["noops"] for ep in r[mode]["episodes"]] == [0, 1, 2]
             assert (r[mode]["furthest_x"]["mean"], r[mode]["deaths"], r[mode]["completions"]) == (130, 3, 0)
+
+
+def test_old_checkpoints_keep_their_action_count(fake_retro):
+    old, new = fake_retro / "old.pth", fake_retro / "new.pth"
+    PPO(makeenviornment.make_dkc_env(n_actions=7)).save(old)
+    PPO(makeenviornment.make_dkc_env()).save(new)
+    evaluate([old, new], episodes=2)
+    results = [json.loads((fake_retro / f"{name}_eval.json").read_text()) for name in ("old", "new")]
+    assert [r["env"]["n_actions"] for r in results] == [7, 8]
+    assert results[0]["deterministic"]["action_mix"]["RIGHT+Y+B"] == 0

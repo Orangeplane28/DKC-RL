@@ -17,6 +17,7 @@ def make_dkc_env(
     max_episode_steps=6000,
     frame_skip=1,
     noop_max=0,
+    n_actions=8,
     render_mode= None,
     **reward): #reward settings go to TheRewards
 
@@ -26,7 +27,7 @@ def make_dkc_env(
         #scenario=scenario,
         render_mode=render_mode
     )
-    env = ActionDWrapper(env)
+    env = ActionDWrapper(env, n_actions)
     env = TheRewards(env, **reward)  #below the frame skip, so rewards, idle_threshold and the time limit count frames
     env = TimeLimit(env, max_episode_steps=max_episode_steps)
     env = FrameSkip(env, frame_skip)

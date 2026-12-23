@@ -113,9 +113,9 @@ def scripted():
 def agent(ckpt):
     import torch
     from makeenviornment import make_dkc_env
-    from myPPO import PPO
+    from myPPO import PPO, action_count
 
-    env = make_dkc_env()
+    env = make_dkc_env(n_actions=action_count(ckpt))
     ppo = PPO(env)
     ppo.load(ckpt)
     ppo.actor.eval()

@@ -15,7 +15,7 @@ from datetime import datetime
 def record_many_episodes(model_path, num_episodes=5000, save_top_n=10):
     """Record many episodes and save the top N best ones"""
     from makeenviornment import make_dkc_env
-    from myPPO import PPO
+    from myPPO import PPO, action_count
     
     print("="*70)
     print("  RECORDING MANY EPISODES")
@@ -33,7 +33,7 @@ def record_many_episodes(model_path, num_episodes=5000, save_top_n=10):
     font_small = pygame.font.Font(None, 24)
     font_tiny = pygame.font.Font(None, 20)
     
-    record_env = make_dkc_env(render_mode='rgb_array')
+    record_env = make_dkc_env(render_mode='rgb_array', n_actions=action_count(model_path))
     
     agent = PPO(record_env)
     agent.load(model_path)

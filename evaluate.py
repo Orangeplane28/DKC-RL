@@ -17,18 +17,20 @@ from stable_baselines3 import PPO as SB3_PPO
 
 from experiment import load_config, seed_all
 from makeenviornment import make_dkc_env
-from myPPO import PPO
+from myPPO import PPO, action_count
 
-ACTIONS = ["noop", "RIGHT", "LEFT", "B", "RIGHT+B", "Y", "RIGHT+Y"]
+ACTIONS = ["noop", "RIGHT", "LEFT", "B", "RIGHT+B", "Y", "RIGHT+Y", "RIGHT+Y+B"]
 
 
-def load_policy(ckpt, env):
+def load_policy(ckpt, make_env):
+    #the env gets the checkpoint's own action count, 7 before RIGHT+Y+B was added
     if ckpt.suffix == ".zip":
         model = SB3_PPO.load(ckpt)
-        return lambda obs, deterministic: int(model.predict(obs.squeeze(-1), deterministic=deterministic)[0])
+        return make_env(model.action_space.n), lambda obs, deterministic: int(model.predict(obs.squeeze(-1), deterministic=deterministic)[0])
+    env = make_env(action_count(ckpt))
     agent = PPO(env)
     agent.load(ckpt)
-    return lambda obs, deterministic: agent.get_action(obs, deterministic)[0]
+    return env, lambda obs, deterministic: agent.get_action(obs, deterministic)[0]
 
 
 @torch.no_grad()
@@ -75,29 +77,34 @@ def print_row(name, s):
 
 def evaluate(ckpts, episodes=31, seed=0, video=False):
     cfg = load_config()
-    env = make_dkc_env(**{**cfg["env"], "noop_max": 0}, **cfg["reward"])  #the protocol sets its own no-ops
+    randoms = {}
 
-    def measure(policy, writer=None):
+    def measure(env, policy, writer=None):
         seed_all(seed, env)
         return summarize([run_episode(env, policy, ep % 31, writer if ep == 0 else None) for ep in range(episodes)])
 
     print(f"furthest x over {episodes} episodes each")
     print(f"{'policy':<14} {'mean':>6} {'median':>6} {'std':>5} {'min':>5} {'max':>5} {'length':>7} {'deaths':>6} {'compl':>5}  top actions")
-    random = measure(lambda obs: env.action_space.sample())
-    print_row("random", random)
     for ckpt in map(Path, ckpts):
-        policy = load_policy(ckpt, env)
-        writer = cv2.VideoWriter(str(ckpt.with_suffix(".mp4")), cv2.VideoWriter_fourcc(*"mp4v"), 60, (256, 224)) if video else None
-        results = {"seed": seed, "env": cfg["env"], "reward": cfg["reward"], "random": random}
+        env_cfg = {**cfg["env"], "noop_max": 0}  #the protocol sets its own no-ops
+        env, policy = load_policy(ckpt, lambda n: make_dkc_env(**{**env_cfg, "n_actions": n}, **cfg["reward"]))
+        env_cfg["n_actions"] = int(env.action_space.n)
+        key = json.dumps([env_cfg, cfg["reward"]], sort_keys=True)
+        if key not in randoms:
+            randoms[key] = measure(env, lambda obs: env.action_space.sample())
+            print_row("random", randoms[key])
+        fps = 60 / env_cfg.get("frame_skip", 1)
+        writer = cv2.VideoWriter(str(ckpt.with_suffix(".mp4")), cv2.VideoWriter_fourcc(*"mp4v"), fps, (256, 224)) if video else None
+        results = {"seed": seed, "env": env_cfg, "reward": cfg["reward"], "random": randoms[key]}
         print(ckpt)
         for mode in ("stochastic", "deterministic"):
             det = mode == "deterministic"
-            results[mode] = measure(lambda obs: policy(obs, det), writer if det else None)
+            results[mode] = measure(env, lambda obs: policy(obs, det), writer if det else None)
             print_row(f"  {mode}", results[mode])
         if writer:
             writer.release()
         ckpt.with_name(ckpt.stem + "_eval.json").write_text(json.dumps(results, indent=2))
-    env.close()
+        env.close()
 
 
 if __name__ == "__main__":

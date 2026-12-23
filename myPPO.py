@@ -14,6 +14,10 @@ from torch.optim import Adam
 from torch.distributions import Categorical
 
 
+def action_count(filepath):
+    return torch.load(filepath, map_location="cpu", weights_only=False)['actor_state_dict']['cnn.fc2.weight'].shape[0]
+
+
 class PPO:
     def __init__(self, env, frame_skip=1, **hyperparameters):
         #intialize hyperparameters

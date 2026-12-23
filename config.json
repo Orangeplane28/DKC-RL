@@ -6,7 +6,8 @@
     "state": "1Player.CongoJungle.JungleHijinks.Level1",
     "max_episode_steps": 6000,
     "frame_skip": 1,
-    "noop_max": 0
+    "noop_max": 0,
+    "n_actions": 8
   },
   "reward": {
     "score_w": 10.0,
