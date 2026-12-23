@@ -20,6 +20,8 @@ def test_config_matches_the_code():
 def test_overrides():
     cfg = load_config(["name=baseline", "seed=2", "ppo.lr=3e-5", "reward.section_reward=0"])
     assert (cfg["name"], cfg["seed"], cfg["ppo"]["lr"], cfg["reward"]["section_reward"]) == ("baseline", 2, 3e-5, 0)
+    assert load_config(["reward.idle_on_progress=false"])["reward"]["idle_on_progress"] is False
+    assert load_config(["reward.idle_on_progress=true"])["reward"]["idle_on_progress"] is True
     with pytest.raises(KeyError):
         load_config(["ppo.learning_rate=1"])
 

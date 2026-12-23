@@ -1,7 +1,8 @@
 import gymnasium as gym
 import time 
 class TheRewards(gym.RewardWrapper):
-    def __init__(self,env, score_w = 10.00, backwards_penalty = -0.5, death_penalty = -150.00, time_penalty = -0.05, idle_threshold = 180.0, idle_penalty = -0.05, section_px = 40, section_reward = 6.0):
+    def __init__(self,env, score_w = 10.00, backwards_penalty = -0.5, death_penalty = -150.00, time_penalty = -0.05, idle_threshold = 180.0, idle_penalty = -0.05, section_px = 40, section_reward = 6.0,
+                 completion_bonus = 0.0, kong_loss_penalty = 0.0, idle_on_progress = False, scale = 1.0):
         super().__init__(env)
 
         self.score_w = score_w
@@ -12,6 +13,10 @@ class TheRewards(gym.RewardWrapper):
         self.backwards_penalty = backwards_penalty
         self.section_px = section_px
         self.section_reward = section_reward
+        self.completion_bonus = completion_bonus
+        self.kong_loss_penalty = kong_loss_penalty
+        self.idle_on_progress = idle_on_progress  #idle counter resets on a new furthest x instead of on score
+        self.scale = scale
 
         self.prev_score = 0
         self.prev_lives = None
@@ -19,6 +24,8 @@ class TheRewards(gym.RewardWrapper):
         self.x_addr = 0x00C5 #Diddy, ~14 px behind DK; DK's $0B1B freezes once DK is lost, this keeps going
         self.dk_x_addr = 0x0B1B
         self.map_addr = 0x0B8E
+        self.lead_addr = 0x056F #1 while DK leads, 2 once Diddy does; without SELECT it only changes when the lead Kong is lost
+        self.prev_lead = None
         self.next_section = None
         self.x_best = None
         self.prev_x = 0
@@ -34,12 +41,13 @@ class TheRewards(gym.RewardWrapper):
         self.x_best = None
         self.prev_x = 0
         self.steps_since_score = 0
+        self.prev_lead = int(self.env.unwrapped.get_ram()[self.lead_addr])
         return obs, info
 
     def step(self, action):
         out = self.env.step(action)
         obs, reward, terminated, truncated, info = out
-        parts = dict.fromkeys(("score", "death", "left", "section", "idle", "time"), 0.0)
+        parts = dict.fromkeys(("score", "death", "left", "section", "idle", "time", "kong_loss", "completion"), 0.0)
 
         score = info.get("score", 0)
         score_delta = (score - self.prev_score)
@@ -49,15 +57,11 @@ class TheRewards(gym.RewardWrapper):
         #reward score increase
         if (score_delta > 0):
             parts["score"] = score_delta * self.score_w
-            self.steps_since_score = 0
-        else:
-            self.steps_since_score += 1 #idle
 
         #death penalty
         lives = info.get("lives", None)
         if (self.prev_lives is not None and lives is not None and lives < self.prev_lives):
             parts["death"] = self.death_penalty
-            self.steps_since_score = 0
             terminated = True  #I want DK to finish level without dying, ending bad runs early on
 
         #backwards penalty, based on discrete output 2 = LEFT
@@ -75,12 +79,23 @@ class TheRewards(gym.RewardWrapper):
         if x >= self.next_section:
             parts["section"] = self.section_reward
             self.next_section = (x // self.section_px + 1) * self.section_px
+        if parts["death"] or (x > self.x_best if self.idle_on_progress else score_delta > 0):
+            self.steps_since_score = 0
+        else:
+            self.steps_since_score += 1 #idle
         self.x_best = max(self.x_best, x)
         info["x"], info["best_x"] = x, self.x_best
 
         #the map also follows a lost life, ~270 frames later, but the episode has ended by then
         info["completed"] = not terminated and bool(ram[self.map_addr])
         terminated = terminated or info["completed"]
+        if info["completed"]:
+            parts["completion"] = self.completion_bonus
+        lead = int(ram[self.lead_addr])
+        info["kong_lost"] = lead != self.prev_lead and not parts["death"]
+        if info["kong_lost"]:
+            parts["kong_loss"] = self.kong_loss_penalty
+        self.prev_lead = lead
         self.prev_x = x
 
         #idle penalty
@@ -91,5 +106,6 @@ class TheRewards(gym.RewardWrapper):
 
         #time penalty
         parts["time"] = self.time_penalty
+        parts = {k: v * self.scale for k, v in parts.items()}
         info["reward_parts"] = parts
         return obs, sum(parts.values()), terminated, truncated, info

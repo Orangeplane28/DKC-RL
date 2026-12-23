@@ -16,8 +16,8 @@ class FakeRetro(gym.Env):
     action_space = spaces.MultiBinary(12)
     buttons = BUTTONS
 
-    def __init__(self, xs=(54,), lives=(5,), scores=(0,), dk_xs=None, maps=(0,)):
-        self.xs, self.lives, self.scores, self.maps = xs, lives, scores, maps
+    def __init__(self, xs=(54,), lives=(5,), scores=(0,), dk_xs=None, maps=(0,), leads=(1,)):
+        self.xs, self.lives, self.scores, self.maps, self.leads = xs, lives, scores, maps, leads
         self.dk_xs = xs if dk_xs is None else dk_xs
 
     def _at(self, seq):
@@ -32,6 +32,7 @@ class FakeRetro(gym.Env):
         ram[0x00C5], ram[0x00C6] = x % 256, x // 256
         ram[0x0B1B], ram[0x0B1C] = dk_x % 256, dk_x // 256
         ram[0x0B8E] = self._at(self.maps)
+        ram[0x056F] = self._at(self.leads)
         return ram
 
     def reset(self, seed=None, options=None):
@@ -117,9 +118,9 @@ def test_score_death_and_left():
 def test_reward_parts_sum_to_reward():
     env = TheRewards(FakeRetro(xs=[54, 54, 81], lives=[5, 5, 4], scores=[0, 0, 2]), idle_threshold=1)
     env.reset()
-    assert env.step(2)[4]["reward_parts"] == {"score": 0, "death": 0, "left": -0.5, "section": 0, "idle": -0.05, "time": -0.05}
+    assert env.step(2)[4]["reward_parts"] == {"score": 0, "death": 0, "left": -0.5, "section": 0, "idle": -0.05, "time": -0.05, "kong_loss": 0, "completion": 0}
     _, reward, _, _, info = env.step(1)
-    assert info["reward_parts"] == {"score": 20, "death": -150, "left": 0, "section": 6, "idle": 0, "time": -0.05}
+    assert info["reward_parts"] == {"score": 20, "death": -150, "left": 0, "section": 6, "idle": 0, "time": -0.05, "kong_loss": 0, "completion": 0}
     assert reward == pytest.approx(-124.05)
 
 
@@ -180,7 +181,7 @@ def test_frame_skip_sums_frames_and_the_time_limit_counts_frames(monkeypatch):
     env.reset()
     steps = [env.step(2) for _ in range(3)]
     assert fake.t == 10 and [s[3] for s in steps] == [False, False, True]
-    assert steps[0][4]["reward_parts"] == pytest.approx({"score": 0, "death": 0, "left": -2, "section": 6, "idle": 0, "time": -0.2})
+    assert steps[0][4]["reward_parts"] == pytest.approx({"score": 0, "death": 0, "left": -2, "section": 6, "idle": 0, "time": -0.2, "kong_loss": 0, "completion": 0})
     assert [s[1] for s in steps] == pytest.approx([3.8, -2.35, -1.2])  # idle pays from the 6th frame
 
 
@@ -229,3 +230,53 @@ def test_vec_env_autoresets_and_keeps_the_final_obs(monkeypatch):
 def test_section_reward_is_configurable(monkeypatch):
     monkeypatch.setattr(makeenviornment.retro, "make", lambda **kw: FakeRetro(xs=[54, 54, 81]))
     assert run(makeenviornment.make_dkc_env(section_reward=0), [1] * 2) == pytest.approx([-0.05, -0.05])
+
+
+def test_reward_v3_is_off_by_default():
+    env = TheRewards(FakeRetro(xs=[54, 54, 81, 5290, 0], maps=[0, 0, 0, 0, 1], leads=[1, 1, 2]))
+    assert run(env, [1] * 4) == pytest.approx([-0.05, 5.95, 5.95, -0.05])
+
+
+def test_completion_bonus_is_paid_once():
+    env = TheRewards(FakeRetro(xs=[54, 54, 5290, 0], maps=[0, 0, 0, 1]), section_reward=0, completion_bonus=200)
+    env.reset()
+    steps = [env.step(1) for _ in range(3)]
+    assert [s[1] for s in steps] == pytest.approx([-0.05, -0.05, 199.95])
+    assert steps[2][2] and steps[2][4]["reward_parts"]["completion"] == 200
+
+
+def test_kong_loss_is_paid_once_without_a_life_lost():
+    env = TheRewards(FakeRetro(leads=[1, 1, 2, 2, 2]), kong_loss_penalty=-50)
+    env.reset()
+    infos = [env.step(1)[4] for _ in range(4)]
+    assert [i["reward_parts"]["kong_loss"] for i in infos] == [0, -50, 0, 0]
+    assert [i["kong_lost"] for i in infos] == [False, True, False, False]
+
+
+def test_no_kong_loss_on_the_step_a_life_is_lost():
+    env = TheRewards(FakeRetro(lives=[5, 5, 4], leads=[1, 1, 2]), kong_loss_penalty=-50)
+    env.reset()
+    env.step(1)
+    _, reward, terminated, _, info = env.step(1)
+    assert terminated and not info["kong_lost"] and reward == pytest.approx(-150.05)
+
+
+def test_idle_counter_resets_on_progress_instead_of_score():
+    # x rises for 3 frames, then stalls; bananas keep coming but don't count as activity
+    xs, scores = [54, 60, 70, 80, 80, 80, 80], [0, 1, 2, 3, 4, 5, 6]
+    idle = lambda env: [s[4]["reward_parts"]["idle"] for s in (env.step(1) for _ in range(6))]
+    env = TheRewards(FakeRetro(xs=xs, scores=scores), idle_threshold=2, idle_on_progress=True)
+    env.reset()
+    assert idle(env) == [0, 0, 0, 0, -0.05, -0.05]
+    env = TheRewards(FakeRetro(xs=xs, scores=[0] * 7), idle_threshold=2)
+    env.reset()
+    assert idle(env) == [0, -0.05, -0.05, -0.05, -0.05, -0.05]
+
+
+def test_scale_multiplies_reward_and_parts():
+    env = TheRewards(FakeRetro(xs=[54, 54, 81]), scale=0.1)
+    env.reset()
+    env.step(1)
+    _, reward, _, _, info = env.step(2)
+    assert reward == pytest.approx(0.545) and info["reward_parts"]["section"] == pytest.approx(0.6)
+    assert sum(info["reward_parts"].values()) == pytest.approx(reward)

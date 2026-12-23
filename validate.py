@@ -33,6 +33,7 @@ CANDIDATES = {            # name: (address, bits)
     "00A4": (0x00A4, 8),   # coarse tile counter (fallback)
     "0056": (0x0056, 16),  # camera / background layer?
     "0B8E": (0x0B8E, 8),   # 1 on the map screen (after the exit or a lost life), else 0
+    "056F": (0x056F, 8),   # lead Kong: 1 DK, 2 Diddy; changes when the lead Kong is lost
 }
 MAX_FRAMES = 3000
 SHOT_EVERY = 100

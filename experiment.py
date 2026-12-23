@@ -19,7 +19,7 @@ def load_config(overrides=()):
         target = cfg
         for s in sections:
             target = target[s]
-        target[last] = type(target[last])(value)
+        target[last] = json.loads(value) if isinstance(target[last], bool) else type(target[last])(value)  #bool("false") is True
     return cfg
 
 
