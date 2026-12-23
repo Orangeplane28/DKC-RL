@@ -46,3 +46,24 @@ def test_same_seed_same_weights(tmp_path):
     first = train(1)
     assert torch.equal(first, train(1))
     assert not torch.equal(first, train(2))
+
+
+def test_config_files_differ_only_where_they_say():
+    base, sect, v3 = (load_config(config=experiment.ROOT / f"configs/{n}.json") for n in ("base", "sect", "v3"))
+    assert (base["reward"]["section_reward"], sect["reward"]["section_reward"]) == (0, 6)
+    assert {k: v for k, v in base.items() if k not in ("name", "reward")} == {k: v for k, v in sect.items() if k not in ("name", "reward")}
+    changed = {k for k in sect["reward"] if sect["reward"][k] != v3["reward"][k]}
+    assert changed == {"completion_bonus", "kong_loss_penalty", "idle_on_progress", "scale"}
+    assert (v3["reward"]["completion_bonus"], v3["reward"]["kong_loss_penalty"], v3["reward"]["idle_on_progress"], v3["reward"]["scale"]) == (200, -50, True, 0.1)
+    assert v3["ppo"] == load_config()["ppo"]
+
+
+def test_overrides_apply_on_top_of_a_config_file():
+    cfg = load_config(["name=v3_s2", "seed=2", "reward.scale=0.5"], experiment.ROOT / "configs/v3.json")
+    assert (cfg["name"], cfg["seed"], cfg["reward"]["scale"], cfg["reward"]["completion_bonus"]) == ("v3_s2", 2, 0.5, 200)
+
+
+def test_config_file_with_an_unknown_key_raises(tmp_path):
+    (tmp_path / "bad.json").write_text('{"reward": {"sectoin_reward": 1}}')
+    with pytest.raises(KeyError, match="sectoin_reward"):
+        load_config(config=tmp_path / "bad.json")

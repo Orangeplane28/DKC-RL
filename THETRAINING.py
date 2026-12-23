@@ -2,6 +2,8 @@
 """
 Train custom PPO with the settings in config.json. Any value can be overridden:
   python THETRAINING.py name=baseline seed=1 reward.section_reward=0
+A configs/*.json file is layered on config.json first, overrides still apply on top:
+  python THETRAINING.py --config configs/sect.json name=sect_s1 seed=1
 Continue a run from its newest checkpoint, with its own config:
   python THETRAINING.py --resume runs/<run>
 Watch with:  tensorboard --logdir runs
@@ -40,5 +42,7 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--resume"]:
         run_dir = Path(sys.argv[2])
         train_custom_ppo(json.loads((run_dir / "config.json").read_text()), run_dir)
+    elif sys.argv[1:2] == ["--config"]:
+        train_custom_ppo(load_config(sys.argv[3:], sys.argv[2]))
     else:
         train_custom_ppo(load_config(sys.argv[1:]))

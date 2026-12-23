@@ -1,0 +1,10 @@
+{
+  "name": "v3",
+  "reward": {
+    "section_reward": 6.0,
+    "completion_bonus": 200.0,
+    "kong_loss_penalty": -50.0,
+    "idle_on_progress": true,
+    "scale": 0.1
+  }
+}

@@ -10,9 +10,21 @@ import torch
 ROOT = Path(__file__).parent
 
 
-def load_config(overrides=()):
-    """config.json with overrides such as "ppo.lr=3e-5" or "seed=1"."""
+def merge(cfg, layer):
+    for key, value in layer.items():
+        if key not in cfg:
+            raise KeyError(key)
+        if isinstance(value, dict):
+            merge(cfg[key], value)
+        else:
+            cfg[key] = value
+
+
+def load_config(overrides=(), config=None):
+    """config.json, then a configs/*.json layer on top of it, then overrides such as "ppo.lr=3e-5" or "seed=1"."""
     cfg = json.loads((ROOT / "config.json").read_text())
+    if config:
+        merge(cfg, json.loads(Path(config).read_text()))
     for item in overrides:
         key, value = item.split("=", 1)
         *sections, last = key.split(".")
