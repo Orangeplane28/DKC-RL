@@ -2,6 +2,13 @@
 
 PPO on Donkey Kong Country (SNES), Jungle Hijinxs, via stable-retro + Gymnasium: does a RAM-based progress reward fix PPO's exploration failure, and what does the agent exploit under each reward?
 
+## Clips
+
+Short cuts from the Phase 5 evaluation episodes (`media/`, 2x speed except the first):
+- [base_s2_collapse.mp4](media/base_s2_collapse.mp4): a baseline seed whose policy collapsed to holding B. After the automatic walk-in it stands still until the 3000-step limit and never dies.
+- [sect_s2_stall.mp4](media/sect_s2_stall.mp4): the deterministic section-reward policy runs right, gets stuck at a ledge until a Kremling hits DK, then Diddy stalls at the next ledge (x 3714) because it never jumps there.
+- [sect_s0_completion.mp4](media/sect_s0_completion.mp4): a sampled section-reward episode (no-op start 18, replayed from `routes/sect_s0_stoch_noop18.npy`) where Diddy gets past that staircase and reaches the exit.
+
 ## Setup
 
 Python 3.11, Linux (developed on Ubuntu under WSL2).
