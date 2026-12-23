@@ -1,5 +1,6 @@
 from collections import Counter
 from functools import partial
+import signal
 import retro
 import gymnasium as gym
 from gymnasium.wrappers import FrameStackObservation as FrameStack
@@ -69,7 +70,10 @@ class FrameSkip(gym.Wrapper):
 def make_vec_env(cfg):
     #one emulator per process; same-step autoreset keeps the final obs for the truncation bootstrap
     fns = [partial(make_dkc_env, **cfg["env"], **cfg["reward"])] * cfg["ppo"]["num_envs"]
-    return gym.vector.AsyncVectorEnv(fns, context="fork", autoreset_mode=gym.vector.AutoresetMode.SAME_STEP)
+    handler = signal.signal(signal.SIGINT, signal.SIG_IGN)  #workers inherit it: Ctrl+C is for the main process, which saves first
+    env = gym.vector.AsyncVectorEnv(fns, context="fork", autoreset_mode=gym.vector.AutoresetMode.SAME_STEP)
+    signal.signal(signal.SIGINT, handler)
+    return env
 
 if __name__ == "__main__": #only ran from this file directly, not if imported
     env = make_dkc_env()

@@ -173,6 +173,28 @@ def test_save_load_round_trip():
     other.learn(4, "run")
 
 
+def test_resume_continues_steps_schedule_and_rng():
+    def stop(agent):
+        raise KeyboardInterrupt
+
+    agent = PPO(vec(), timesteps_per_batch=8, checkpoint_every=16)
+    with pytest.raises(KeyboardInterrupt):
+        agent.learn(32, "run", callback=stop)
+    agent.save("interrupted.pth")
+    expected = np.random.rand(), torch.rand(1).item()
+    np.random.seed(5), torch.manual_seed(5)
+
+    seen = []
+    resumed = PPO(vec(), timesteps_per_batch=8, checkpoint_every=16)
+    resumed.load("interrupted.pth", resume=True)
+    assert (np.random.rand(), torch.rand(1).item()) == expected
+    resumed.learn(32, "run", callback=lambda a: seen.append(a.logger['timesteps']))
+    assert seen == [16, 24, 32]
+    assert sorted(p.name for p in Path("run").glob("ckpt_*.pth")) == ["ckpt_16.pth", "ckpt_32.pth"]
+    lrs = logged("Train/learning_rate")
+    assert lrs[0] == pytest.approx(2.5e-4 * (1 - 7 / 32)) and lrs[-1] == pytest.approx(2.5e-4 * (1 - 31 / 32))
+
+
 def test_unknown_hyperparameter_raises():
     with pytest.raises(TypeError, match="n_epochs"):
         PPO(FakeEnv(), n_epochs=4)

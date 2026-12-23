@@ -175,9 +175,9 @@ class PPO:
 
     def learn(self, totalTimesteps, run_dir, callback=None):
         self.writer = SummaryWriter(run_dir)
-        timesN = 0
-        iN = 0  #Iterations and timesteps run so far
-        next_checkpoint = self.checkpoint_every
+        timesN = self.logger['timesteps']
+        iN = self.logger['iterations']  #Iterations and timesteps run so far, nonzero after a resume
+        next_checkpoint = (timesN // self.checkpoint_every + 1) * self.checkpoint_every
         while timesN < totalTimesteps:
             #ALGORITHM STEP 3: collect data with actor policy
             batch_obs, batch_acts, batch_log_probs, *gae_inputs = self.rollout()
@@ -310,14 +310,24 @@ class PPO:
             'critic_state_dict': self.critic.state_dict(),
             'actor_optim_state_dict': self.actor_optim.state_dict(),
             'critic_optim_state_dict': self.critic_optim.state_dict(),
+            'timesteps': self.logger['timesteps'],
+            'iterations': self.logger['iterations'],
+            'rng': {'numpy': np.random.get_state(), 'torch': torch.get_rng_state(),
+                    'cuda': torch.cuda.get_rng_state_all() if torch.cuda.is_available() else []},
         }, filepath)
         print(f"✓ Model saved to {filepath}")
 
-    def load(self, filepath):
-        """Load model checkpoint"""
+    def load(self, filepath, resume=False):
+        """Load model checkpoint; resume also restores the step count (and with it the LR schedule) and RNG states"""
         checkpoint = torch.load(filepath, map_location=self.device, weights_only=False)
         self.actor.load_state_dict(checkpoint['actor_state_dict'])
         self.critic.load_state_dict(checkpoint['critic_state_dict'])
         self.actor_optim.load_state_dict(checkpoint['actor_optim_state_dict'])
         self.critic_optim.load_state_dict(checkpoint['critic_optim_state_dict'])
+        if resume:
+            self.logger['timesteps'], self.logger['iterations'] = checkpoint['timesteps'], checkpoint['iterations']
+            rng = checkpoint['rng']
+            np.random.set_state(rng['numpy'])
+            torch.set_rng_state(rng['torch'].cpu())
+            torch.cuda.set_rng_state_all([s.cpu() for s in rng['cuda']])
         print(f"✓ Model loaded from {filepath}")
